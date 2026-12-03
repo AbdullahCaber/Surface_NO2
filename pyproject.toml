@@ -1,0 +1,49 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "no2"
+version = "0.1.0"
+description = "Surface NO2 estimation from Sentinel-5P and its generalization across space and time (AID202 P16)"
+requires-python = ">=3.10"
+dependencies = [
+    "numpy>=1.26",
+    "pandas>=2.1",
+    "pyarrow>=14",
+    "pyyaml>=6",
+]
+
+[project.optional-dependencies]
+# Downloading data (Abdullah's side). Needs network and accounts.
+data = [
+    "xarray>=2024.1",
+    "netCDF4>=1.6",
+    "cdsapi>=0.7.4",
+    "earthengine-api>=1.0",
+    "airbase>=1.0",
+]
+# Modelling and evaluation (Koray's side). Works offline.
+ml = [
+    "scikit-learn>=1.4",
+    "lightgbm>=4.3",
+    "scipy>=1.11",
+]
+dev = [
+    "pytest>=8",
+    "ruff>=0.5",
+    "xarray>=2024.1",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

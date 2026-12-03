@@ -1,0 +1,40 @@
+# Shared settings for all data sources.
+# Changing this file changes the dataset: discuss in a PR first.
+
+period:
+  start: "2022-01-01"   # post-pandemic only
+  end: null             # null = today minus `lag_days`
+  lag_days: 7           # ERA5 ~5 days, S5P OFFL a few days behind
+
+countries: [DE, NL, BE, FR, IT, ES, PL]
+
+# North, West, South, East (CDS order). Covers the pilot countries.
+bbox: [56, -10, 35, 25]
+
+target:
+  overpass_hours_local: [12, 13, 14]   # hours whose average is no2_overpass (12:00-15:00)
+  min_hours_overpass: 2
+  min_hours_daily: 18
+
+s5p:
+  collection: "COPERNICUS/S5P/OFFL/L3_NO2"
+  band: "tropospheric_NO2_column_number_density"
+
+era5:
+  dataset: "reanalysis-era5-single-levels"
+  time: "12:00"
+  variables:
+    - 10m_u_component_of_wind
+    - 10m_v_component_of_wind
+    - 2m_dewpoint_temperature
+    - 2m_temperature
+    - surface_pressure
+    - total_precipitation
+    - surface_solar_radiation_downwards
+    - total_cloud_cover
+    - boundary_layer_height
+
+paths:
+  raw: data/raw
+  interim: data/interim
+  processed: data/processed

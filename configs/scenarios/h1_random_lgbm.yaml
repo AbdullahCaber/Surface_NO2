@@ -1,0 +1,12 @@
+# Example scenario. Every reported result must come from a file like this.
+name: h1_random_lgbm
+data: data/processed/station_day
+target: no2_overpass
+features: [s5p_no2, blh, u10, v10, t2m, sp, ssrd, tcc, tp, d2m]
+split:
+  kind: random          # random | spatial_block | temporal | leave_country
+  test_size: 0.2
+  seed: 0
+model:
+  kind: lightgbm        # mean | linear | lightgbm
+  params: {}

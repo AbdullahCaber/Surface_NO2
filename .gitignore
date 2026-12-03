@@ -1,0 +1,30 @@
+# Data never goes into git (shared via Google Drive / GitHub Release)
+data/
+*.nc
+*.grib
+*.parquet
+!tests/fixtures/*.parquet
+
+# Secrets
+.env
+.cdsapirc
+*service-account*.json
+*credentials*.json
+
+# Results: metrics are committed, predictions are not
+results/**/predictions*
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+# OS / editors
+.DS_Store
+.vscode/
+.idea/
