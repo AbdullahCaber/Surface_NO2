@@ -48,6 +48,8 @@ Accounts needed for downloading (not for tests):
 
 ```bash
 python scripts/download_era5.py    # month by month, safe to stop and restart
+python scripts/eea.py download     # hourly NO2 + station metadata
+python scripts/eea.py process      # -> data/interim/eea_station_day.parquet
 ```
 
 ## Experiments
