@@ -119,21 +119,22 @@ def sample_at_stations(paths: list[Path], stations: pd.DataFrame) -> pd.DataFram
     """
     import xarray as xr
 
-    ds = xr.open_mfdataset([str(p) for p in paths], combine="by_coords") if len(paths) > 1 \
-        else xr.open_dataset(paths[0])
-    time_dim = "valid_time" if "valid_time" in ds.dims else "time"
-
     points = stations[["station_id", "lat", "lon"]].drop_duplicates("station_id")
     lat = xr.DataArray(points["lat"].to_numpy(), dims="station")
     lon = xr.DataArray(points["lon"].to_numpy(), dims="station")
-    picked = ds[[v for v in ERA5_COLUMNS if v in ds]].sel(
-        latitude=lat, longitude=lon, method="nearest"
-    )
 
-    df = picked.to_dataframe().reset_index()
-    df["station_id"] = points["station_id"].to_numpy()[df["station"].to_numpy()]
-    df["date"] = pd.to_datetime(df[time_dim]).dt.normalize()
-    keep = ["station_id", "date"] + [c for c in ERA5_COLUMNS if c in df.columns]
-    out = df[keep].rename(columns=ERA5_COLUMNS)
-    ds.close()
+    parts = []
+    for path in paths:  # one month at a time: small memory, no dask needed
+        with xr.open_dataset(path) as ds:
+            time_dim = "valid_time" if "valid_time" in ds.dims else "time"
+            picked = ds[[v for v in ERA5_COLUMNS if v in ds]].sel(
+                latitude=lat, longitude=lon, method="nearest"
+            )
+            df = picked.to_dataframe().reset_index()
+        df["station_id"] = points["station_id"].to_numpy()[df["station"].to_numpy()]
+        df["date"] = pd.to_datetime(df[time_dim]).dt.normalize()
+        keep = ["station_id", "date"] + [c for c in ERA5_COLUMNS if c in df.columns]
+        parts.append(df[keep].rename(columns=ERA5_COLUMNS))
+
+    out = pd.concat(parts, ignore_index=True).drop_duplicates(["station_id", "date"])
     return out.sort_values(["station_id", "date"]).reset_index(drop=True)
