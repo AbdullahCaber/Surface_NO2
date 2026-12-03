@@ -12,9 +12,19 @@ countries: [DE, NL, BE, FR, IT, ES, PL]
 bbox: [56, -10, 35, 25]
 
 target:
-  overpass_hours_local: [12, 13, 14]   # hours whose average is no2_overpass (12:00-15:00)
+  # Sentinel-5P passes over Europe at roughly 11:30-14:00 UTC (13:30 local solar time).
+  # no2_overpass = mean of the hourly values starting at these UTC hours (11:00-14:00 UTC).
+  overpass_hours_utc: [11, 12, 13]
   min_hours_overpass: 2
   min_hours_daily: 18
+
+eea:
+  pollutant: NO2
+  # EEA hourly timestamps are naive and in UTC+1 (no daylight saving).
+  # Verify on the first real download and change here if needed.
+  time_offset_hours: 1
+  valid_codes: [1, 2, 3]   # observationvalidity: 1 valid, 2-3 valid below detection limit
+  verified_code: 1         # observationverification: 1 verified, 2 preliminary, 3 not verified
 
 s5p:
   collection: "COPERNICUS/S5P/OFFL/L3_NO2"

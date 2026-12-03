@@ -40,8 +40,8 @@ COLUMNS: dict[str, Column] = {
     "station_area": Column("str", "-", "EEA metadata", allowed=("urban", "suburban", "rural")),
     "date": Column("date", "local day", "-"),
     # targets (EEA hourly)
-    "no2_overpass": Column("float", "ug/m3, mean of local 12-15h", "EEA", min=0),
-    "no2_daily": Column("float", "ug/m3, daily mean", "EEA", min=0),
+    "no2_overpass": Column("float", "ug/m3, mean of 11-14 UTC (satellite overpass)", "EEA", min=0),
+    "no2_daily": Column("float", "ug/m3, mean of the UTC day", "EEA", min=0),
     "n_hours": Column("float", "valid hours that day", "EEA", min=0, max=24),
     "verified": Column("bool", "-", "EEA (E1a=True, E2a=False)"),
     # satellite
