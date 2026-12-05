@@ -1,0 +1,114 @@
+from pathlib import Path
+
+import pytest
+import yaml
+
+from no2.config import ROOT
+from no2.scenario import ConfigError, Scenario, load_scenario, parse_scenario
+
+SCENARIO_DIR = ROOT / "configs" / "scenarios"
+
+
+def _base(**over) -> dict:
+    cfg = {
+        "name": "t",
+        "data_path": "data/processed/station_day",
+        "target": "no2_overpass",
+        "feature_set": "full",
+        "split": {"kind": "random", "n_folds": 5},
+        "model": {"kind": "lightgbm", "params": {}},
+        "seed": 0,
+    }
+    cfg.update(over)
+    return cfg
+
+
+def test_defaults_are_filled():
+    s = parse_scenario(_base())
+    assert isinstance(s, Scenario)
+    assert s.n_jobs == 8
+    assert (s.filters.date_start, s.filters.date_end, s.filters.only_verified) == (
+        "2022-01-01", "2025-12-31", True)
+    assert s.data_path == ROOT / "data/processed/station_day"
+
+
+def test_yaml_dates_may_be_unquoted():
+    s = parse_scenario(_base(filters={"date_start": yaml.safe_load("2023-01-01")}))
+    assert s.filters.date_start == "2023-01-01"
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        ({"target": "no2"}, "target"),
+        ({"feature_set": "all"}, "feature_set"),
+        ({"split": {"kind": "random", "n_folds": 1}}, "n_folds"),
+        ({"split": {"kind": "spatial_block", "block_km": 50}}, "buffer_km"),
+        ({"split": {"kind": "random", "test_size": 0.2}}, "test_size"),
+        ({"model": {"kind": "xgboost"}}, "model.kind"),
+        ({"seed": "zero"}, "seed"),
+        ({"n_jobs": 0}, "n_jobs"),
+        ({"filters": {"only_verified": "yes"}}, "only_verified"),
+        ({"filters": {"date_start": "2023-13-01"}}, "date_start"),
+        ({"filters": {"date_start": "2025-01-01", "date_end": "2024-01-01"}}, "date_end"),
+        ({"featrues": "full"}, "featrues"),
+    ],
+)
+def test_bad_fields_give_clear_errors(change, message):
+    with pytest.raises(ConfigError, match=message):
+        parse_scenario(_base(**change))
+
+
+def test_missing_fields_are_all_listed():
+    with pytest.raises(ConfigError) as err:
+        parse_scenario({"name": "x"})
+    for field in ["data_path", "target", "feature_set", "split", "model"]:
+        assert field in str(err.value)
+
+
+def test_temporal_years_must_be_disjoint_and_inside_the_date_range():
+    split = {"kind": "temporal", "train_years": [2022, 2023], "val_years": [2024],
+             "test_years": [2025], "live_years": [2026]}
+    with pytest.raises(ConfigError, match="2026"):
+        parse_scenario(_base(split=split))  # default date_end 2025-12-31 cuts the live year
+    ok = parse_scenario(_base(split=split, filters={"date_end": "2026-12-31"}))
+    assert ok.split_params["live_years"] == [2026]
+    overlapping = {**split, "test_years": [2024]}
+    with pytest.raises(ConfigError, match="overlap"):
+        parse_scenario(_base(split=overlapping, filters={"date_end": "2026-12-31"}))
+
+
+def test_load_scenario_reads_a_file(tmp_path):
+    path = Path(tmp_path) / "x.yaml"
+    path.write_text(yaml.safe_dump(_base(name="x")), encoding="utf-8")
+    assert load_scenario(path).name == "x"
+    with pytest.raises(ConfigError, match="not found"):
+        load_scenario(tmp_path / "missing.yaml")
+
+
+def test_name_must_match_the_file_name(tmp_path):
+    path = Path(tmp_path) / "y.yaml"
+    path.write_text(yaml.safe_dump(_base(name="x")), encoding="utf-8")
+    with pytest.raises(ConfigError, match="file name"):
+        load_scenario(path)
+
+
+SPLITS = ["random", "random_station", "spatial_block", "temporal", "leave_country"]
+MODELS = {"mean": "mean", "linear": "linear", "lgbm": "lightgbm"}
+
+
+def test_all_15_h1_scenarios_exist_and_load():
+    files = sorted(SCENARIO_DIR.glob("h1_*.yaml"))
+    expected = {f"h1_{s}_{m}" for s in SPLITS for m in MODELS}
+    assert {f.stem for f in files} == expected
+    for f in files:
+        s = load_scenario(f)
+        split, model = f.stem[3:].rsplit("_", 1)
+        assert s.split_kind == split and s.model_kind == MODELS[model]
+        assert s.target == "no2_overpass" and s.feature_set == "full"
+        if split == "spatial_block":
+            assert s.split_params["block_km"] == 50 and s.split_params["buffer_km"] == 50
+            assert "variogram" in f.read_text(encoding="utf-8")
+        if split == "temporal":
+            assert s.split_params == {"train_years": [2022, 2023], "val_years": [2024],
+                                      "test_years": [2025], "live_years": [2026]}

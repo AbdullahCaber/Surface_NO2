@@ -1,0 +1,18 @@
+# H1: random split x mean model. Every reported result must come from a file like this.
+# row-level 5-fold: a station can be in train and test (optimistic reference)
+name: h1_random_mean
+data_path: data/processed/station_day
+target: no2_overpass
+feature_set: full
+filters:
+  date_start: "2022-01-01"
+  date_end: "2025-12-31"
+  only_verified: true
+split:
+  kind: random
+  n_folds: 5
+model:
+  kind: mean
+  params: {}
+seed: 0
+n_jobs: 8

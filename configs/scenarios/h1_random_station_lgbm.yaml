@@ -1,0 +1,18 @@
+# H1: random_station split x lightgbm model. Every reported result must come from a file like this.
+# 5-fold grouped by station: a station is in train or test, never both
+name: h1_random_station_lgbm
+data_path: data/processed/station_day
+target: no2_overpass
+feature_set: full
+filters:
+  date_start: "2022-01-01"
+  date_end: "2025-12-31"
+  only_verified: true
+split:
+  kind: random_station
+  n_folds: 5
+model:
+  kind: lightgbm
+  params: {}
+seed: 0
+n_jobs: 8
