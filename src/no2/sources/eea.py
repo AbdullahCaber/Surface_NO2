@@ -90,11 +90,33 @@ def download(cfg: dict, raw_dir: Path) -> None:
             )
         )
 
-    meta_path = raw_dir / "metadata.csv"
-    if not meta_path.exists():
-        from airbase import AirbaseClient
+    download_metadata(raw_dir)
 
-        AirbaseClient.download_metadata(meta_path)
+
+def download_metadata(raw_dir: Path, attempts: int = 5, wait_s: float = 60) -> Path:
+    """Station metadata CSV. The EEA server sometimes answers 503: retry with a pause."""
+    import time
+
+    from airbase import AirbaseClient
+
+    meta_path = raw_dir / "metadata.csv"
+    if meta_path.exists() and meta_path.stat().st_size > 0:
+        log.info("metadata already at %s", meta_path)
+        return meta_path
+    raw_dir.mkdir(parents=True, exist_ok=True)
+    for attempt in range(1, attempts + 1):
+        try:
+            AirbaseClient.download_metadata(meta_path)
+            return meta_path
+        except Exception as exc:  # aiohttp ClientResponseError 503, timeouts
+            if meta_path.exists():
+                meta_path.unlink()  # never keep a half-written file
+            if attempt == attempts:
+                raise
+            log.warning("metadata attempt %d/%d failed (%s); retrying in %.0f s",
+                        attempt, attempts, exc, wait_s)
+            time.sleep(wait_s)
+    return meta_path
 
 
 # --------------------------------------------------------------------------- processing
@@ -155,7 +177,8 @@ def hourly_to_daily(hourly: pd.DataFrame, cfg: dict) -> pd.DataFrame:
 
     daily.loc[daily["n_hours"] < target["min_hours_daily"], "no2_daily"] = np.nan
     daily.loc[daily["n_overpass"] < target["min_hours_overpass"], "no2_overpass"] = np.nan
-    daily["verified"] = daily["n_unverified"] == 0
+    # a day is verified only if it has valid hours and none of them is unverified
+    daily["verified"] = (daily["n_hours"] > 0) & (daily["n_unverified"] == 0)
     daily["n_hours"] = daily["n_hours"].astype(float)
     return daily[["sampling_point", "date", "no2_overpass", "no2_daily", "n_hours", "verified"]]
 
@@ -175,6 +198,8 @@ def load_metadata(path: Path, pollutant: str = "NO2") -> pd.DataFrame:
     _require(meta, META_COLUMNS.values(), "EEA metadata CSV")
     meta = meta.rename(columns={v: k for k, v in META_COLUMNS.items()})[list(META_COLUMNS)]
     meta = meta[meta["pollutant"] == pollutant].drop(columns="pollutant")
+    # some exports write 'DE/SPO...' and some 'SPO...': use the same key as the hourly files
+    meta["sampling_point"] = meta["sampling_point"].astype(str).map(sampling_point_key)
 
     meta["country"] = meta["country"].map(lambda c: COUNTRY_CODES.get(c, c))
     meta["station_type"] = meta["station_type"].str.lower().map(TYPE_MAP)
@@ -192,16 +217,22 @@ def points_to_stations(daily: pd.DataFrame, meta: pd.DataFrame) -> pd.DataFrame:
         log.warning("%d sampling points have no metadata and are dropped", unmatched)
 
     station_cols = ["station_id", "country", "lat", "lon", "station_type", "station_area"]
+    # sampling points without data that day must not decide the station's verified flag
+    has_data = joined["n_hours"] > 0
+    joined = joined.assign(ok=joined["verified"] | ~has_data, has_data=has_data)
     out = (
         joined.groupby(["station_id", "date"], sort=True)
         .agg(
             no2_overpass=("no2_overpass", "mean"),
             no2_daily=("no2_daily", "mean"),
             n_hours=("n_hours", "max"),
-            verified=("verified", "all"),
+            ok=("ok", "all"),
+            has_data=("has_data", "any"),
         )
         .reset_index()
     )
+    out["verified"] = out["ok"] & out["has_data"]
+    out = out.drop(columns=["ok", "has_data"])
     stations = joined[station_cols].drop_duplicates("station_id")
     return out.merge(stations, on="station_id", how="left")[
         station_cols + ["date", "no2_overpass", "no2_daily", "n_hours", "verified"]
@@ -236,6 +267,8 @@ def process(cfg: dict, raw_dir: Path) -> pd.DataFrame:
         .drop_duplicates(["sampling_point", "date"], keep="first")
         .drop(columns="priority")
     )
+    # UTC+1 -> UTC shifts the first hour of the period onto the previous day: drop such days
+    daily = daily[(daily["date"] >= start) & (daily["date"] <= end)]
     out = points_to_stations(daily, meta)
     out = out[out["country"].isin(countries)].reset_index(drop=True)
     return validate(out, partial=True)

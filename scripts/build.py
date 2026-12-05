@@ -2,8 +2,8 @@
 
 Needs:  data/interim/eea_station_day.parquet   (python scripts/eea.py process)
         data/interim/s5p_station_day.parquet   (python scripts/s5p.py process)
-        data/raw/era5/era5_*.nc                (python scripts/download_era5.py)
-Optional: data/interim/static.parquet          (static_gee, later)
+        data/interim/era5_station_day.parquet  (python scripts/era5_gee.py process)
+Optional: data/interim/static.parquet          (python scripts/static.py)
 
     python scripts/build.py   # -> data/processed/station_day/ + data/processed/report.txt
 """
@@ -14,7 +14,6 @@ import pandas as pd
 
 from no2.build import build_station_day, report, write_station_day
 from no2.config import ROOT, load_sources
-from no2.sources import era5
 
 
 def main() -> None:
@@ -26,12 +25,7 @@ def main() -> None:
     eea = pd.read_parquet(interim / "eea_station_day.parquet")
     s5p = pd.read_parquet(interim / "s5p_station_day.parquet")
 
-    era5_files = sorted((ROOT / cfg["paths"]["raw"] / "era5").glob("era5_*.nc"))
-    if not era5_files:
-        raise FileNotFoundError("no ERA5 files yet: run python scripts/download_era5.py")
-    stations = eea[["station_id", "lat", "lon"]].drop_duplicates("station_id")
-    logging.info("sampling ERA5 (%d monthly files) at %d stations", len(era5_files), len(stations))
-    met = era5.sample_at_stations(era5_files, stations)
+    met = pd.read_parquet(interim / "era5_station_day.parquet")
 
     static_path = interim / "static.parquet"
     static = pd.read_parquet(static_path) if static_path.exists() else None

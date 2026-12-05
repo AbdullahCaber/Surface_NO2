@@ -108,3 +108,42 @@ def test_process_end_to_end(raw_dir):
     assert list(de["verified"]) == [True, True, False]
     nl = out[out["station_id"] == "NL009"].iloc[0]
     assert (nl["country"], nl["station_type"], nl["station_area"]) == ("NL", "background", "rural")
+
+
+def test_metadata_with_country_prefix_matches(raw_dir):
+    meta = pd.read_csv(raw_dir / "metadata.csv")
+    meta["Sampling Point Id"] = "DE/" + meta["Sampling Point Id"]  # export style with prefix
+    meta.to_csv(raw_dir / "metadata.csv", index=False)
+    out = eea.process(CFG, raw_dir)
+    assert "DE001" in set(out["station_id"])
+
+
+def test_day_without_valid_hours_is_not_verified():
+    h = hourly("DE/SPO.A", "2023-01-01", np.full(24, 10.0))
+    h["Validity"] = -1  # no valid hour at all
+    row = eea.hourly_to_daily(h, CFG).iloc[0]
+    assert row["n_hours"] == 0 and not row["verified"]
+
+
+def test_empty_sampling_point_does_not_decide_station_flag():
+    daily = pd.DataFrame({
+        "sampling_point": ["P1", "P2"], "date": pd.to_datetime(["2023-01-01"] * 2),
+        "no2_overpass": [20.0, np.nan], "no2_daily": [21.0, np.nan],
+        "n_hours": [24.0, 0.0], "verified": [True, False],
+    })
+    meta = pd.DataFrame({
+        "sampling_point": ["P1", "P2"], "station_id": ["S1", "S1"], "country": ["DE", "DE"],
+        "lat": [52.0, 52.0], "lon": [13.0, 13.0],
+        "station_type": ["traffic", "traffic"], "station_area": ["urban", "urban"],
+    })
+    out = eea.points_to_stations(daily, meta)
+    assert len(out) == 1 and bool(out.loc[0, "verified"]) is True
+
+
+def test_no_days_outside_the_period(raw_dir):
+    # the first hour of 2023-01-01 in UTC+1 is 2022-12-31 23:00 UTC
+    extra = hourly("DE/SPO.DE_1", "2022-12-31", np.full(24, 5.0))
+    v = raw_dir / "verified" / "DE"
+    pd.concat([pd.read_parquet(v / "a.parquet"), extra]).to_parquet(v / "a.parquet")
+    out = eea.process(CFG, raw_dir)
+    assert out["date"].min() == pd.Timestamp("2023-01-01")

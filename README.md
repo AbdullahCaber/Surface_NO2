@@ -36,8 +36,6 @@ Accounts needed for downloading (not for tests):
 
 - **Earth Engine:** a Google Cloud project registered for noncommercial use; run
   `earthengine authenticate` once.
-- **CDS (ERA5):** `~/.cdsapirc` with your token, and the ERA5 licence accepted on the
-  dataset page.
 - **EEA:** no account.
 
 ## Data
@@ -47,13 +45,20 @@ Accounts needed for downloading (not for tests):
 - `data/` is not in git. Processed parquet files are shared via Google Drive / GitHub Release.
 
 ```bash
-python scripts/download_era5.py    # month by month, safe to stop and restart
-python scripts/eea.py download     # hourly NO2 + station metadata
-python scripts/eea.py process      # -> data/interim/eea_station_day.parquet
-python scripts/s5p.py download     # Sentinel-5P at the stations (needs the EEA table)
-python scripts/s5p.py process      # -> data/interim/s5p_station_day.parquet
-python scripts/build.py            # -> data/processed/station_day/ + report.txt
+python scripts/eea.py download        # hourly NO2 + station metadata
+python scripts/eea.py process         # -> data/interim/eea_station_day.parquet
+python scripts/s5p.py download        # Sentinel-5P at the stations (needs the EEA table)
+python scripts/s5p.py process         # -> data/interim/s5p_station_day.parquet
+python scripts/era5_gee.py download   # ERA5 at the stations via Earth Engine (needs the EEA table)
+python scripts/era5_gee.py process    # -> data/interim/era5_station_day.parquet
+python scripts/static.py              # -> data/interim/static.parquet (WorldCover, NDVI, DEM)
+python scripts/build.py               # -> data/processed/station_day/ + report.txt
 ```
+
+ERA5 used to be downloaded from the Copernicus Climate Data Store (CDS); its queue made
+that impractical, so the CDS code was removed. It is in the git history: find the commit
+with `git log --oneline -- src/no2/sources/era5.py` and restore it with
+`git checkout <commit>^ -- src/no2/sources/era5.py scripts/download_era5.py`.
 
 ## Experiments
 
@@ -64,5 +69,5 @@ only if it was produced from such a file; metrics are saved to `results/<scenari
 
 1. No direct pushes to `main`. One issue → one branch → one PR, reviewed by the other person.
 2. CI (ruff + pytest) must pass. Tests never touch the network.
-3. Secrets (`.env`, `.cdsapirc`, service-account JSON) are never committed.
+3. Secrets (`.env`, service-account JSON) are never committed.
 4. Schema changes only through a PR both of you approve.
