@@ -58,7 +58,15 @@ def test_lightgbm_uses_fixed_params_and_n_jobs(xy):
     assert LGBM_PARAMS == {
         "n_estimators": 500, "learning_rate": 0.05, "num_leaves": 63,
         "subsample": 0.8, "subsample_freq": 1, "colsample_bytree": 0.8,
+        "deterministic": True, "force_col_wise": True,
     }
+
+
+def test_lightgbm_is_reproducible_across_thread_counts(xy):
+    x, y = xy
+    a = make_model("lightgbm", {"n_estimators": 30}, n_jobs=1).fit(x, y).predict(x)
+    b = make_model("lightgbm", {"n_estimators": 30}, n_jobs=4).fit(x, y).predict(x)
+    np.testing.assert_array_equal(a, b)
 
 
 def test_lightgbm_handles_nan_and_predicts(xy):

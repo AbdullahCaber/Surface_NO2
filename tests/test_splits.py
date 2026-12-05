@@ -138,6 +138,18 @@ def test_temporal_overlapping_years_fail(table):
         temporal(table, train_years=[2022, 2023], test_years=[2023])
 
 
+def test_temporal_empty_test_part_fails(table):
+    with pytest.raises(ValueError, match="test"):
+        temporal(table[table["date"].dt.year < 2025], train_years=[2022], test_years=[2025])
+
+
+def test_temporal_empty_live_part_only_warns(table, caplog):
+    with caplog.at_level("WARNING", logger="no2.splits"):
+        f = temporal(table[table["date"].dt.year < 2026], train_years=[2022], test_years=[2025],
+                     live_years=[2026])[0]
+    assert len(f.live_idx) == 0 and "live" in caplog.text
+
+
 def test_temporal_empty_part_is_allowed(table):
     f = temporal(table[table["date"].dt.year < 2026], train_years=[2022], test_years=[2025],
                  live_years=[2026])[0]

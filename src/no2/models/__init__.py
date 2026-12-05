@@ -32,6 +32,9 @@ LGBM_PARAMS: dict[str, Any] = {
     "subsample": 0.8,
     "subsample_freq": 1,
     "colsample_bytree": 0.8,
+    # same result for any n_jobs / machine; LightGBM asks for a fixed histogram mode with it
+    "deterministic": True,
+    "force_col_wise": True,
 }
 
 

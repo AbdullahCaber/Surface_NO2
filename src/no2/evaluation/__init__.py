@@ -3,8 +3,9 @@
 Owner: Koray (metrics), Abdullah (H2 breakdowns).
 
 - metrics(y_true, y_pred)  RMSE, MAE, R2, bias (= mean(pred - true); > 0 overestimates), n
-- summarize(fold_rows)     mean and std (ddof=1) of each metric over the folds, per part
-                           (test / val / live); std is NaN when there is one fold
+- summarize(fold_rows)     mean and std (ddof=1) of each metric over the valid folds, per
+                           part (test / val / live); n_folds counts valid folds only and
+                           n_nan_folds the others; std is NaN when there is one valid fold
 - by_group(pred)           the same metrics per country, station_type, station_area and
                            season, for every fold and pooled over folds (fold = "all")
 
@@ -42,13 +43,18 @@ def metrics(y_true, y_pred) -> dict[str, float]:
 
 
 def summarize(fold_rows: Iterable[dict]) -> dict[str, dict]:
-    """{part: {"n_folds": k, metric: {"mean": .., "std": ..}}} over the fold rows."""
+    """{part: {"n_folds", "n_nan_folds", metric: {"mean", "std"}}} over the fold rows.
+
+    A fold is valid when every metric is a number. Folds with any NaN metric (empty part,
+    one row, constant target) are left out of every mean and std and counted in n_nan_folds.
+    """
     df = pd.DataFrame(list(fold_rows))
     out: dict[str, dict] = {}
     for part, rows in df.groupby("part", sort=False):
-        summary: dict = {"n_folds": len(rows)}
+        valid = rows[rows[list(METRIC_NAMES)].notna().all(axis=1)]
+        summary: dict = {"n_folds": len(valid), "n_nan_folds": len(rows) - len(valid)}
         for name in METRIC_NAMES:
-            values = rows[name].dropna()
+            values = valid[name]
             summary[name] = {
                 "mean": float(values.mean()) if len(values) else math.nan,
                 "std": float(values.std(ddof=1)) if len(values) > 1 else math.nan,

@@ -110,7 +110,7 @@ def _parse_split(raw: Any, problems: list[str]) -> tuple[str, dict[str, Any]]:
             if default is REQUIRED:
                 problems.append(f"split.{key} is required for {kind}")
             else:
-                params[key] = default
+                params[key] = list(default) if isinstance(default, list) else default
             continue
         error = _check_param(check, raw[key])
         if error:

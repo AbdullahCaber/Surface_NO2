@@ -29,7 +29,9 @@ def _rows(metrics_list: list[dict]) -> list[dict]:
                 continue
             rows.append({
                 "row": _row_label(split, part), "split": split, "part": part,
-                "model": MODEL_LABELS.get(model, model), "n_folds": s["n_folds"],
+                "model": MODEL_LABELS.get(model, model), "scenario": m.get("scenario", ""),
+                "n_skipped_features": len(m.get("features", {}).get("skipped", {})),
+                "n_folds": s["n_folds"],
                 "rmse_mean": s["rmse"]["mean"], "rmse_std": s["rmse"]["std"],
                 "r2_mean": s["r2"]["mean"], "r2_std": s["r2"]["std"],
             })
@@ -52,9 +54,40 @@ def _row_order(labels) -> list[str]:
     return [r for r in order if r in set(labels)] + sorted(set(labels) - set(order))
 
 
+def _check_unique(long: pd.DataFrame) -> None:
+    dup = long[long.duplicated(["row", "model"], keep=False)]
+    if not dup.empty:
+        clashes = [
+            f"{row} / {model}: {sorted(set(g['scenario']))}"
+            for (row, model), g in dup.groupby(["row", "model"])
+        ]
+        raise ValueError(
+            "several results for the same split and model (remove or rename the extra "
+            "result folders): " + "; ".join(clashes)
+        )
+
+
+def _skipped_cell(long: pd.DataFrame, row: str, models: list[str]) -> str:
+    counts = long[long["row"] == row].set_index("model")["n_skipped_features"]
+    present = [m for m in models if m in counts.index]
+    if counts.nunique() == 1:
+        return str(int(counts.iloc[0]))
+    return ", ".join(f"{m} {int(counts[m])}" for m in present)
+
+
 def h1_table(metrics_list: list[dict]) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """(long numeric table for CSV, wide formatted table for Markdown)."""
+    """(long numeric table for CSV, wide formatted table for Markdown).
+
+    The wide table ends with "skipped features": how many features of the scenario's set
+    were missing or all-NaN, one number if equal for every model of that row.
+    """
+    if not metrics_list:
+        raise ValueError("no metrics.json results to tabulate")
     long = pd.DataFrame(_rows(metrics_list))
+    if long.empty:
+        names = sorted(m.get("scenario", "?") for m in metrics_list)
+        raise ValueError(f"no test or live results in the scenarios {names}")
+    _check_unique(long)
     models = [m for m in MODEL_LABELS.values() if m in set(long["model"])]
     wide = pd.DataFrame(index=pd.Index(_row_order(long["row"]), name="split"))
     for model in models:
@@ -65,6 +98,7 @@ def h1_table(metrics_list: list[dict]) -> tuple[pd.DataFrame, pd.DataFrame]:
                 if r in sub.index else EMPTY
                 for r in wide.index
             ]
+    wide["skipped features"] = [_skipped_cell(long, r, models) for r in wide.index]
     return long, wide
 
 

@@ -169,9 +169,10 @@ def temporal(
 
     year = df["date"].dt.year
     rows = {p: np.flatnonzero(year.isin(list(ys)).to_numpy()) for p, ys in named.items()}
-    if len(rows["train"]) == 0:
-        raise ValueError(f"no rows in the train years {list(train_years)}")
-    for part in ["val", "test", "live"]:
+    for part in ["train", "test"]:
+        if len(rows[part]) == 0:
+            raise ValueError(f"temporal: no rows in the {part} years {list(named[part])}")
+    for part in ["val", "live"]:  # live (newest, often unverified) may be empty: warn only
         if named[part] and len(rows[part]) == 0:
             log.warning("temporal: no rows in the %s years %s", part, list(named[part]))
     return [Fold(

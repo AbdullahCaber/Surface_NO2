@@ -78,6 +78,16 @@ def test_temporal_years_must_be_disjoint_and_inside_the_date_range():
         parse_scenario(_base(split=overlapping, filters={"date_end": "2026-12-31"}))
 
 
+def test_default_year_lists_are_not_shared_between_scenarios():
+    split = {"kind": "temporal", "train_years": [2022], "test_years": [2023]}
+    a = parse_scenario(_base(split=split))
+    b = parse_scenario(_base(split=split))
+    assert a.split_params["live_years"] == []
+    assert a.split_params["live_years"] is not b.split_params["live_years"]
+    a.split_params["live_years"].append(2099)
+    assert parse_scenario(_base(split=split)).split_params["live_years"] == []
+
+
 def test_load_scenario_reads_a_file(tmp_path):
     path = Path(tmp_path) / "x.yaml"
     path.write_text(yaml.safe_dump(_base(name="x")), encoding="utf-8")
@@ -112,3 +122,15 @@ def test_all_15_h1_scenarios_exist_and_load():
         if split == "temporal":
             assert s.split_params == {"train_years": [2022, 2023], "val_years": [2024],
                                       "test_years": [2025], "live_years": [2026]}
+
+
+def test_all_15_prelim_scenarios_exist_and_load_from_the_subfolder():
+    files = sorted((SCENARIO_DIR / "prelim").glob("prelim_*.yaml"))
+    assert {f.stem for f in files} == {f"prelim_{s}_{m}" for s in SPLITS for m in MODELS}
+    for f in files:
+        s = load_scenario(f)
+        split, model = f.stem[len("prelim_"):].rsplit("_", 1)
+        assert s.name == f.stem
+        assert s.split_kind == split and s.model_kind == MODELS[model]
+        assert s.feature_set == "s5p_cal" and s.target == "no2_overpass"
+        assert s.data_path == ROOT / "data" / "scratch" / "station_day_s5p"

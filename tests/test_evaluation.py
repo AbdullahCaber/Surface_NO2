@@ -36,8 +36,24 @@ def test_summarize_mean_and_std_per_part():
     s = summarize(rows)
     assert s["test"]["rmse"]["mean"] == pytest.approx(2.0)
     assert s["test"]["rmse"]["std"] == pytest.approx(np.std([1.0, 3.0], ddof=1))
-    assert s["test"]["n_folds"] == 2
+    assert s["test"]["n_folds"] == 2 and s["test"]["n_nan_folds"] == 0
     assert math.isnan(s["live"]["rmse"]["std"])  # one fold: no spread
+
+
+def test_summarize_counts_only_valid_folds():
+    nan = math.nan
+    rows = [
+        {"fold": "DE", "part": "test", "rmse": 2.0, "mae": 1.0, "r2": 0.5, "bias": 0.0, "n": 10},
+        {"fold": "NL", "part": "test", "rmse": 4.0, "mae": 2.0, "r2": 0.7, "bias": 1.0, "n": 12},
+        {"fold": "LU", "part": "test", "rmse": 1.0, "mae": 1.0, "r2": nan, "bias": 1.0, "n": 1},
+        {"fold": "t", "part": "live", "rmse": nan, "mae": nan, "r2": nan, "bias": nan, "n": 0},
+    ]
+    s = summarize(rows)
+    assert s["test"]["n_folds"] == 2 and s["test"]["n_nan_folds"] == 1
+    assert s["test"]["rmse"]["mean"] == pytest.approx(3.0)  # the NaN fold is left out everywhere
+    assert s["test"]["r2"]["mean"] == pytest.approx(0.6)
+    assert s["live"]["n_folds"] == 0 and s["live"]["n_nan_folds"] == 1
+    assert math.isnan(s["live"]["rmse"]["mean"])
 
 
 def test_by_group_per_fold_and_pooled():
