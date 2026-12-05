@@ -1,6 +1,7 @@
 """EEA ground station data.
 
-    python scripts/eea.py download   # hourly NO2 + metadata into data/raw/eea/ (resumable)
+    python scripts/eea.py download   # hourly NO2 + metadata into data/raw/eea/ (skips existing)
+    python scripts/eea.py metadata   # only the station metadata CSV (retries if the server is busy)
     python scripts/eea.py process    # -> data/interim/eea_station_day.parquet
 """
 
@@ -13,7 +14,7 @@ from no2.sources import eea
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("step", choices=["download", "process"])
+    parser.add_argument("step", choices=["download", "metadata", "process"])
     args = parser.parse_args()
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
@@ -22,6 +23,9 @@ def main() -> None:
 
     if args.step == "download":
         eea.download(cfg, raw_dir)
+        return
+    if args.step == "metadata":
+        eea.download_metadata(raw_dir)
         return
 
     out = eea.process(cfg, raw_dir)
