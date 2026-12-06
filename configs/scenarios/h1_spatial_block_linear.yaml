@@ -7,12 +7,14 @@ feature_set: full
 filters:
   date_start: "2022-01-01"
   date_end: "2025-12-31"
-  only_verified: true
+  only_verified: false   # 2022-2025 are verified; keeps all countries in the 2026 live part
+  max_target: 500        # ug/m3, drops implausible values (e.g. 9724) in either target
 split:
   kind: spatial_block
-  # block_km and buffer_km: placeholders, variogram sonrası güncellenecek (update after the variogram)
-  block_km: 50
-  buffer_km: 50
+  # from the variogram of h1_random_lgbm residuals (results/variogram/h1_random_lgbm.json):
+  # range 399 km (spherical), capped at 300 km; buffer 150 km covers most of the rise
+  block_km: 300
+  buffer_km: 150
   n_folds: 5
 model:
   kind: linear

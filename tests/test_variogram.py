@@ -1,0 +1,140 @@
+import json
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from no2.evaluation.variogram import (
+    empirical_semivariogram,
+    exponential,
+    fit_models,
+    main,
+    spherical,
+    station_residuals,
+)
+
+KM_PER_DEG = 111.195
+
+
+def _field(true_range_km: float, n: int = 900, side_km: float = 2500, seed: int = 0):
+    """Stations in a square with a Gaussian field of exponential covariance (practical range)."""
+    rng = np.random.default_rng(seed)
+    x, y = rng.uniform(0, side_km, n), rng.uniform(0, side_km, n)
+    h = np.hypot(x[:, None] - x[None, :], y[:, None] - y[None, :])
+    cov = np.exp(-3 * h / true_range_km) + 1e-9 * np.eye(n)
+    z = np.linalg.cholesky(cov) @ rng.normal(size=n)
+    lat = 45 + y / KM_PER_DEG
+    lon = 5 + x / (KM_PER_DEG * np.cos(np.radians(45)))
+    return lat, lon, z
+
+
+def test_model_shapes():
+    h = np.array([0.0, 50.0, 100.0, 200.0])
+    np.testing.assert_allclose(spherical(h, 1.0, 2.0, 100.0), [1.0, 1 + 2 * 0.6875, 3.0, 3.0])
+    ex = exponential(h, 0.0, 1.0, 100.0)
+    assert ex[0] == 0 and ex[2] == pytest.approx(1 - np.exp(-3))  # 95% of the sill at range
+
+
+def test_empirical_semivariogram_by_hand():
+    # three stations on a meridian, 0 / ~11 km / ~22 km apart
+    lat = np.array([45.0, 45.1, 45.2])
+    lon = np.array([5.0, 5.0, 5.0])
+    z = np.array([0.0, 1.0, 3.0])
+    bins = empirical_semivariogram(lat, lon, z, max_km=30, bin_km=10)
+    pair_11 = bins[bins["n_pairs"] == 2]  # 11.1 km twice: (0,1) and (1,2)
+    assert pair_11["gamma"].iloc[0] == pytest.approx(0.5 * ((1 - 0) ** 2 + (3 - 1) ** 2) / 2)
+    pair_22 = bins[(bins["n_pairs"] == 1)]
+    assert pair_22["gamma"].iloc[0] == pytest.approx(0.5 * 9)
+    assert bins["n_pairs"].sum() == 3
+
+
+@pytest.mark.parametrize("true_range", [120.0, 250.0])
+def test_fit_finds_a_known_range(true_range):
+    lat, lon, z = _field(true_range)
+    bins = empirical_semivariogram(lat, lon, z, max_km=500, bin_km=10)
+    fit = fit_models(bins, max_km=500)
+    assert fit["best"] in {"spherical", "exponential"}
+    best = fit["models"][fit["best"]]
+    assert 0.6 * true_range < best["range_km"] < 1.6 * true_range
+    assert fit["models"]["exponential"]["range_km"] == pytest.approx(true_range, rel=0.4)
+
+
+def test_flat_variogram_is_flagged():
+    rng = np.random.default_rng(1)
+    lat, lon = rng.uniform(44, 50, 400), rng.uniform(0, 10, 400)
+    bins = empirical_semivariogram(lat, lon, rng.normal(size=400), max_km=500, bin_km=10)
+    fit = fit_models(bins, max_km=500)
+    assert fit["meaningful"] is False
+
+
+def test_station_residuals_use_one_part_and_average_per_station():
+    pred = pd.DataFrame({
+        "station_id": ["A", "A", "B", "B"], "lat": [45.0, 45.0, 46.0, 46.0],
+        "lon": [5.0, 5.0, 6.0, 6.0], "part": ["test", "test", "test", "live"],
+        "y_true": [10.0, 12.0, 5.0, 100.0], "y_pred": [9.0, 9.0, 7.0, 0.0],
+    })
+    out = station_residuals(pred, part="test").set_index("station_id")
+    assert out.loc["A", "residual"] == pytest.approx(2.0)  # mean(10-9, 12-9)
+    assert out.loc["B", "residual"] == pytest.approx(-2.0)
+    assert out.loc["A", "n"] == 2
+
+
+def test_main_writes_png_and_json(tmp_path):
+    lat, lon, z = _field(200.0, n=300, seed=2)
+    pred = pd.DataFrame({"station_id": [f"S{i}" for i in range(300)], "lat": lat, "lon": lon,
+                         "part": "test", "y_true": z + 10, "y_pred": 10.0})
+    folder = tmp_path / "results" / "h1_random_lgbm"
+    folder.mkdir(parents=True)
+    pred.to_parquet(folder / "predictions.parquet")
+
+    code = main(["h1_random_lgbm", "--results-dir", str(tmp_path / "results")])
+    assert code == 0
+    out = tmp_path / "results" / "variogram"
+    saved = json.loads((out / "h1_random_lgbm.json").read_text(encoding="utf-8"))
+    assert saved["scenario"] == "h1_random_lgbm" and saved["n_stations"] == 300
+    assert saved["best"] in saved["models"] and saved["range_km"] > 0
+    assert len(saved["bins"]) > 10
+    assert (out / "h1_random_lgbm.png").stat().st_size > 1000
+
+
+def test_main_without_predictions_fails_clearly(tmp_path, capsys):
+    assert main(["h1_nothing", "--results-dir", str(tmp_path)]) == 2
+    assert "predictions.parquet" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("n", [40, 300])
+def test_white_noise_is_never_meaningful(n):
+    flagged = 0
+    for seed in range(20):
+        rng = np.random.default_rng(seed)
+        lat, lon = rng.uniform(44, 50, n), rng.uniform(0, 10, n)
+        bins = empirical_semivariogram(lat, lon, rng.normal(size=n), max_km=500, bin_km=10)
+        flagged += fit_models(bins, max_km=500)["meaningful"]
+    assert flagged <= 1  # at most a rare false alarm
+
+
+def test_too_few_bins_is_not_meaningful():
+    bins = empirical_semivariogram([45.0, 45.1, 45.2], [5.0, 5.0, 5.0], [0.0, 1.0, 3.0],
+                                   max_km=30, bin_km=10)
+    assert fit_models(bins, max_km=30)["meaningful"] is False
+
+
+def test_fit_reports_gain_over_flat_model():
+    lat, lon, z = _field(200.0, seed=3)
+    fit = fit_models(empirical_semivariogram(lat, lon, z, 500, 10), 500)
+    assert fit["meaningful"] is True and fit["gain_over_flat"] > 0.3
+
+
+def test_main_records_nugget_share_and_the_decision(tmp_path):
+    lat, lon, z = _field(200.0, n=300, seed=2)
+    pred = pd.DataFrame({"station_id": [f"S{i}" for i in range(300)], "lat": lat, "lon": lon,
+                         "part": "test", "y_true": z + 10, "y_pred": 10.0})
+    (tmp_path / "s").mkdir()
+    pred.to_parquet(tmp_path / "s" / "predictions.parquet")
+    assert main(["s", "--results-dir", str(tmp_path), "--block-km", "300", "--buffer-km",
+                 "150", "--reason", "capped at 300 km"]) == 0
+    saved = json.loads((tmp_path / "variogram" / "s.json").read_text(encoding="utf-8"))
+    assert saved["nugget_share"] == pytest.approx(1 - saved["spatial_share"])
+    assert saved["decision"] == {"block_km": 300.0, "buffer_km": 150.0,
+                                 "reason": "capped at 300 km"}
+    assert set(saved["models"]["spherical"]) >= {"range_km", "nugget", "psill"}

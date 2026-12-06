@@ -110,14 +110,17 @@ MODELS = {"mean": "mean", "linear": "linear", "lgbm": "lightgbm"}
 def test_all_15_h1_scenarios_exist_and_load():
     files = sorted(SCENARIO_DIR.glob("h1_*.yaml"))
     expected = {f"h1_{s}_{m}" for s in SPLITS for m in MODELS}
-    assert {f.stem for f in files} == expected
+    assert {f.stem for f in files} == expected | {"h1_spatial_block-sens300_lgbm"}
+    files = [f for f in files if f.stem in expected]
     for f in files:
         s = load_scenario(f)
         split, model = f.stem[3:].rsplit("_", 1)
         assert s.split_kind == split and s.model_kind == MODELS[model]
         assert s.target == "no2_overpass" and s.feature_set == "full"
+        assert s.data_path == ROOT / "data" / "processed" / "station_day"
+        assert s.filters.only_verified is False and s.filters.max_target == 500
         if split == "spatial_block":
-            assert s.split_params["block_km"] == 50 and s.split_params["buffer_km"] == 50
+            assert s.split_params["block_km"] == 300 and s.split_params["buffer_km"] == 150
             assert "variogram" in f.read_text(encoding="utf-8")
         if split == "temporal":
             assert s.split_params == {"train_years": [2022, 2023], "val_years": [2024],
@@ -140,3 +143,21 @@ def test_all_18_prelim_scenarios_exist_and_load_from_the_subfolder():
             assert s.filters.date_end == twin.filters.date_end
         assert s.feature_set == "s5p_cal" and s.target == "no2_overpass"
         assert s.data_path == ROOT / "data" / "scratch" / "station_day_s5p"
+
+
+def test_max_target_filter_is_read_and_checked():
+    s = parse_scenario(_base(filters={"max_target": 300}))
+    assert s.filters.max_target == 300
+    assert s.to_dict()["filters"]["max_target"] == 300
+    with pytest.raises(ConfigError, match="max_target"):
+        parse_scenario(_base(filters={"max_target": -1}))
+    with pytest.raises(ConfigError, match="max_target"):
+        parse_scenario(_base(filters={"max_target": "high"}))
+
+
+def test_spatial_sensitivity_scenario_differs_only_in_buffer():
+    sens = load_scenario(SCENARIO_DIR / "h1_spatial_block-sens300_lgbm.yaml")
+    main = load_scenario(SCENARIO_DIR / "h1_spatial_block_lgbm.yaml")
+    assert sens.split_params == {**main.split_params, "buffer_km": 300}
+    assert sens.to_dict() | {"name": "", "split": None} == main.to_dict() | {"name": "",
+                                                                            "split": None}
