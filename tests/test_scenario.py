@@ -169,7 +169,7 @@ def test_max_target_rejects_nan_and_inf(bad):
         parse_scenario(_base(filters={"max_target": bad}))
 
 
-def test_max_target_nan_from_yaml_is_rejected(tmp_path):
+def test_max_target_nan_from_yaml_is_rejected():
     import yaml
 
     raw = yaml.safe_load("filters:\n  max_target: .nan\n")

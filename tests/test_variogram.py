@@ -5,6 +5,7 @@ import pandas as pd
 import pytest
 
 from no2.evaluation.variogram import (
+    _plot,
     empirical_semivariogram,
     exponential,
     fit_models,
@@ -73,7 +74,9 @@ def test_station_residuals_use_one_part_and_average_per_station():
         "lon": [5.0, 5.0, 6.0, 6.0], "part": ["test", "test", "test", "live"],
         "y_true": [10.0, 12.0, 5.0, 100.0], "y_pred": [9.0, 9.0, 7.0, 0.0],
     })
-    out = station_residuals(pred, part="test").set_index("station_id")
+    out, n_dropped = station_residuals(pred, part="test")
+    out = out.set_index("station_id")
+    assert n_dropped == 0
     assert out.loc["A", "residual"] == pytest.approx(2.0)  # mean(10-9, 12-9)
     assert out.loc["B", "residual"] == pytest.approx(-2.0)
     assert out.loc["A", "n"] == 2
@@ -92,6 +95,7 @@ def test_main_writes_png_and_json(tmp_path):
     out = tmp_path / "results" / "variogram"
     saved = json.loads((out / "h1_random_lgbm.json").read_text(encoding="utf-8"))
     assert saved["scenario"] == "h1_random_lgbm" and saved["n_stations"] == 300
+    assert saved["n_dropped_stations"] == 0 and saved["n_nan_rows_kept_stations"] == 0
     assert saved["best"] in saved["models"] and saved["range_km"] > 0
     assert len(saved["bins"]) > 10
     assert (out / "h1_random_lgbm.png").stat().st_size > 1000
@@ -147,7 +151,63 @@ def test_stations_with_nan_coordinates_or_residual_are_dropped_and_logged(caplog
         "y_true": [10.0, 5.0, 7.0, np.nan], "y_pred": [9.0, 7.0, 6.0, 1.0],
     })
     with caplog.at_level("WARNING", logger="no2.evaluation.variogram"):
-        out = station_residuals(pred)
+        out, n_dropped = station_residuals(pred)
     assert list(out["station_id"]) == ["A", "C"]
     assert "2 stations" in caplog.text
-    assert out.attrs["n_dropped_stations"] == 2
+    assert n_dropped == 2
+
+
+def test_partly_nan_station_is_kept_and_its_nan_rows_are_counted():
+    pred = pd.DataFrame({
+        "station_id": ["A", "A", "A", "C"], "lat": [45.0, 45.0, 45.0, 46.0],
+        "lon": [5.0, 5.0, 5.0, 6.0], "part": "test",
+        "y_true": [10.0, 12.0, np.nan, 7.0], "y_pred": [9.0, np.nan, 1.0, 6.0],
+    })
+    out, n_dropped = station_residuals(pred)
+    a = out.set_index("station_id").loc["A"]
+    assert n_dropped == 0
+    assert a["residual"] == pytest.approx(1.0)  # only the complete row
+    assert a["n"] == 1 and a["n_nan"] == 2
+
+
+def test_main_json_counts_dropped_stations_and_nan_rows(tmp_path):
+    lat, lon, z = _field(200.0, n=300, seed=2)
+    pred = pd.DataFrame({"station_id": [f"S{i}" for i in range(300)], "lat": lat, "lon": lon,
+                         "part": "test", "y_true": z + 10, "y_pred": 10.0})
+    pred.loc[0, "lat"] = np.nan                       # station S0: no coordinates
+    extra = pred.iloc[[5, 5]].assign(y_pred=np.nan)   # station S5: two more rows, no prediction
+    (tmp_path / "s").mkdir()
+    pd.concat([pred, extra], ignore_index=True).to_parquet(tmp_path / "s" / "predictions.parquet")
+    assert main(["s", "--results-dir", str(tmp_path)]) == 0
+    saved = json.loads((tmp_path / "variogram" / "s.json").read_text(encoding="utf-8"))
+    assert saved["n_dropped_stations"] == 1 and saved["n_stations"] == 299
+    assert saved["n_nan_rows_kept_stations"] == 2
+
+
+def test_ylim_zero_starts_the_axis_at_zero(tmp_path):
+    lat, lon, z = _field(200.0, n=300, seed=2)
+    pred = pd.DataFrame({"station_id": [f"S{i}" for i in range(300)], "lat": lat, "lon": lon,
+                         "part": "test", "y_true": z + 10, "y_pred": 10.0})
+    (tmp_path / "s").mkdir()
+    pred.to_parquet(tmp_path / "s" / "predictions.parquet")
+    bins = empirical_semivariogram(lat, lon, z, 500, 10)
+    fit = fit_models(bins, 500)
+    assert _plot(bins, fit, "t", tmp_path / "a.png", ylim_zero=True)["ylim"][0] == 0
+    assert _plot(bins, fit, "t", tmp_path / "b.png", ylim_zero=False)["ylim"][0] < 0  # auto
+    assert main(["s", "--results-dir", str(tmp_path), "--ylim-zero"]) == 0
+    saved = json.loads((tmp_path / "variogram" / "s.json").read_text(encoding="utf-8"))
+    assert saved["ylim_zero"] is True
+
+
+def test_range_beyond_the_data_does_not_stretch_the_x_axis(tmp_path):
+    import matplotlib.pyplot as plt
+
+    lat, lon, z = _field(200.0, n=300, seed=2)
+    bins = empirical_semivariogram(lat, lon, z, 500, 10)
+    fit = fit_models(bins, 500) | {"range_km": 1000.0}
+    out = _plot(bins, fit, "a long title that says the fit is not meaningful " * 2,
+                tmp_path / "a.png")
+    assert out["range_line"] is False and out["xlim"][1] <= 500 * 1.02
+    assert _plot(bins, fit | {"range_km": 200.0}, "t", tmp_path / "b.png")["range_line"] is True
+    assert plt.get_fignums() == []  # figure closed
+    assert (tmp_path / "a.png").stat().st_size > 1000

@@ -54,18 +54,20 @@ def exponential(h, nugget: float, psill: float, range_km: float):
 MODELS = {"spherical": spherical, "exponential": exponential}
 
 
-def station_residuals(pred: pd.DataFrame, part: str = "test") -> pd.DataFrame:
-    """station_id, lat, lon, residual (mean y_true - y_pred), n (rows) for one part.
+def station_residuals(pred: pd.DataFrame, part: str = "test") -> tuple[pd.DataFrame, int]:
+    """(per-station frame, number of dropped stations) for one part.
 
-    Stations without coordinates or without any residual are dropped and logged; the count
-    is in out.attrs["n_dropped_stations"].
+    Frame columns: station_id, lat, lon, residual (mean y_true - y_pred over complete rows),
+    n (complete rows), n_nan (rows without a residual; such a station is kept if it has at
+    least one complete row). Stations without coordinates or without any residual are
+    dropped and logged.
     """
     sub = pred[pred["part"] == part]
     sub = sub.assign(residual=sub["y_true"] - sub["y_pred"])
     per_station = (
         sub.groupby("station_id")
         .agg(lat=("lat", "first"), lon=("lon", "first"), residual=("residual", "mean"),
-             n=("residual", "count"))
+             n=("residual", "count"), n_nan=("residual", lambda r: int(r.isna().sum())))
         .reset_index()
     )
     ok = per_station[["lat", "lon", "residual"]].notna().all(axis=1)
@@ -73,9 +75,7 @@ def station_residuals(pred: pd.DataFrame, part: str = "test") -> pd.DataFrame:
     if n_dropped:
         log.warning("%d stations dropped (no lat/lon or no residual): %s", n_dropped,
                     per_station.loc[~ok, "station_id"].head(10).tolist())
-    out = per_station[ok].reset_index(drop=True)
-    out.attrs["n_dropped_stations"] = n_dropped
-    return out
+    return per_station[ok].reset_index(drop=True), n_dropped
 
 
 def empirical_semivariogram(lat, lon, values, max_km: float = 500, bin_km: float = 10):
@@ -133,7 +133,11 @@ def fit_models(bins: pd.DataFrame, max_km: float = 500) -> dict:
             "meaningful": meaningful}
 
 
-def _plot(bins: pd.DataFrame, fit: dict, title: str, path: Path) -> None:
+def _plot(bins: pd.DataFrame, fit: dict, title: str, path: Path,
+          ylim_zero: bool = False) -> dict:
+    """Save the plot; returns xlim, ylim and whether the range line was drawn. ylim_zero
+    starts the y axis at 0 so the nugget (height at distance 0) and the small spatial rise
+    are seen in proportion."""
     import matplotlib
 
     matplotlib.use("Agg")
@@ -148,13 +152,21 @@ def _plot(bins: pd.DataFrame, fit: dict, title: str, path: Path) -> None:
         if m["converged"]:
             ax.plot(h, MODELS[name](h, m["nugget"], m["psill"], m["range_km"]), color=color,
                     label=f"{name}: range {m['range_km']:.0f} km")
-    ax.axvline(fit["range_km"], color="#888", ls="--", lw=1)
+    x_max = float(bins["bin_end"].max())
+    range_line = bool(fit["range_km"] <= x_max)  # a range outside the data stretches the axis
+    if range_line:
+        ax.axvline(fit["range_km"], color="#888", ls="--", lw=1)
     ax.set(xlabel="distance between stations (km)", ylabel="semivariance of residuals",
-           title=title)
-    ax.legend(frameon=False)
+           xlim=(0, x_max * 1.02))
+    ax.set_title(title, fontsize=9, wrap=True)
+    if ylim_zero:
+        ax.set_ylim(bottom=0)
+    ax.legend(frameon=False, loc="lower right" if ylim_zero else "best")
+    limits = {"xlim": ax.get_xlim(), "ylim": ax.get_ylim(), "range_line": range_line}
     fig.tight_layout()
     fig.savefig(path, dpi=130)
     plt.close(fig)
+    return limits
 
 
 def _json_safe(value):
@@ -174,6 +186,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--part", default="test")
     parser.add_argument("--max-km", type=float, default=500)
     parser.add_argument("--bin-km", type=float, default=10)
+    parser.add_argument("--ylim-zero", action="store_true",
+                        help="start the y axis at 0 (shows the nugget in proportion)")
     parser.add_argument("--block-km", type=float, help="chosen block size, recorded in the json")
     parser.add_argument("--buffer-km", type=float, help="chosen buffer, recorded in the json")
     parser.add_argument("--reason", help="why these sizes were chosen, recorded in the json")
@@ -184,7 +198,7 @@ def main(argv: list[str] | None = None) -> int:
     if not source.is_file():
         print(f"error: {source} not found: run the scenario first", file=sys.stderr)
         return 2
-    res = station_residuals(pd.read_parquet(source), part=args.part)
+    res, n_dropped = station_residuals(pd.read_parquet(source), part=args.part)
     bins = empirical_semivariogram(res["lat"], res["lon"], res["residual"], args.max_km,
                                    args.bin_km)
     fit = fit_models(bins, args.max_km)
@@ -193,9 +207,11 @@ def main(argv: list[str] | None = None) -> int:
     out_dir.mkdir(parents=True, exist_ok=True)
     title = (f"{args.scenario} ({args.part}): {fit['best']}, range {fit['range_km']:.0f} km"
              + ("" if fit["meaningful"] else "  [fit not meaningful]"))
-    _plot(bins, fit, title, out_dir / f"{args.scenario}.png")
+    _plot(bins, fit, title, out_dir / f"{args.scenario}.png", ylim_zero=args.ylim_zero)
     result = {"scenario": args.scenario, "part": args.part, "n_stations": len(res),
-              "n_dropped_stations": res.attrs["n_dropped_stations"],
+              "n_dropped_stations": n_dropped,
+              "n_nan_rows_kept_stations": int(res["n_nan"].sum()),
+              "ylim_zero": args.ylim_zero,
               "max_km": args.max_km, "bin_km": args.bin_km, **fit,
               "range_definition": "distance where the model reaches the sill "
                                   "(exponential: practical range, 95 % of the sill)",

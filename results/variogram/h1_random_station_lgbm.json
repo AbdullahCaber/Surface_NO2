@@ -1,0 +1,386 @@
+{
+  "scenario": "h1_random_station_lgbm",
+  "part": "test",
+  "n_stations": 2413,
+  "n_dropped_stations": 0,
+  "n_nan_rows_kept_stations": 0,
+  "ylim_zero": true,
+  "max_km": 500,
+  "bin_km": 10,
+  "models": {
+    "spherical": {
+      "nugget": 33.93023567338166,
+      "psill": 11.639925144311539,
+      "range_km": 999.9999999999893,
+      "wrmse": 1.8406908509082687,
+      "converged": true
+    },
+    "exponential": {
+      "nugget": 32.720936894239166,
+      "psill": 11.090346689900947,
+      "range_km": 999.9999999999999,
+      "wrmse": 1.8999928459662105,
+      "converged": true
+    }
+  },
+  "best": "spherical",
+  "range_km": 999.9999999999893,
+  "spatial_share": 0.255428660672889,
+  "nugget_share": 0.744571339327111,
+  "flat_wrmse": 2.7758456707288106,
+  "gain_over_flat": 0.3368900618941877,
+  "meaningful": false,
+  "range_definition": "distance where the model reaches the sill (exponential: practical range, 95 % of the sill)",
+  "bins": [
+    {
+      "bin_start": 0,
+      "bin_end": 10,
+      "lag_km": 5.216640249984043,
+      "gamma": 52.15537033337274,
+      "n_pairs": 3584
+    },
+    {
+      "bin_start": 10,
+      "bin_end": 20,
+      "lag_km": 14.91611937473,
+      "gamma": 36.39938090213624,
+      "n_pairs": 3298
+    },
+    {
+      "bin_start": 20,
+      "bin_end": 30,
+      "lag_km": 24.942041279729228,
+      "gamma": 32.78071318886007,
+      "n_pairs": 3157
+    },
+    {
+      "bin_start": 30,
+      "bin_end": 40,
+      "lag_km": 35.19733830222415,
+      "gamma": 29.614520500712565,
+      "n_pairs": 3677
+    },
+    {
+      "bin_start": 40,
+      "bin_end": 50,
+      "lag_km": 45.184536669905455,
+      "gamma": 34.300138690131654,
+      "n_pairs": 5053
+    },
+    {
+      "bin_start": 50,
+      "bin_end": 60,
+      "lag_km": 55.020130721047664,
+      "gamma": 30.860435679361295,
+      "n_pairs": 5277
+    },
+    {
+      "bin_start": 60,
+      "bin_end": 70,
+      "lag_km": 65.02035308709749,
+      "gamma": 31.81605440293157,
+      "n_pairs": 5591
+    },
+    {
+      "bin_start": 70,
+      "bin_end": 80,
+      "lag_km": 75.15271860613854,
+      "gamma": 33.904543219064784,
+      "n_pairs": 6053
+    },
+    {
+      "bin_start": 80,
+      "bin_end": 90,
+      "lag_km": 85.11333295306137,
+      "gamma": 35.191980789140274,
+      "n_pairs": 6687
+    },
+    {
+      "bin_start": 90,
+      "bin_end": 100,
+      "lag_km": 94.95061293368344,
+      "gamma": 35.048057532412294,
+      "n_pairs": 6918
+    },
+    {
+      "bin_start": 100,
+      "bin_end": 110,
+      "lag_km": 105.13509269697286,
+      "gamma": 33.63254203104748,
+      "n_pairs": 7488
+    },
+    {
+      "bin_start": 110,
+      "bin_end": 120,
+      "lag_km": 115.01895239046304,
+      "gamma": 35.44047804441971,
+      "n_pairs": 7866
+    },
+    {
+      "bin_start": 120,
+      "bin_end": 130,
+      "lag_km": 125.04535410740297,
+      "gamma": 37.345947154800236,
+      "n_pairs": 8093
+    },
+    {
+      "bin_start": 130,
+      "bin_end": 140,
+      "lag_km": 134.92217787969227,
+      "gamma": 35.6709994838609,
+      "n_pairs": 8630
+    },
+    {
+      "bin_start": 140,
+      "bin_end": 150,
+      "lag_km": 145.01921558092687,
+      "gamma": 37.07986885630068,
+      "n_pairs": 8801
+    },
+    {
+      "bin_start": 150,
+      "bin_end": 160,
+      "lag_km": 155.02344003772774,
+      "gamma": 36.57304816238922,
+      "n_pairs": 9124
+    },
+    {
+      "bin_start": 160,
+      "bin_end": 170,
+      "lag_km": 165.05917095981144,
+      "gamma": 36.20829050466557,
+      "n_pairs": 10176
+    },
+    {
+      "bin_start": 170,
+      "bin_end": 180,
+      "lag_km": 175.04150809556552,
+      "gamma": 36.25407976210583,
+      "n_pairs": 10365
+    },
+    {
+      "bin_start": 180,
+      "bin_end": 190,
+      "lag_km": 184.99522703511607,
+      "gamma": 38.14597513919872,
+      "n_pairs": 10773
+    },
+    {
+      "bin_start": 190,
+      "bin_end": 200,
+      "lag_km": 195.0663870251355,
+      "gamma": 38.976835645963995,
+      "n_pairs": 10775
+    },
+    {
+      "bin_start": 200,
+      "bin_end": 210,
+      "lag_km": 204.97747428370727,
+      "gamma": 36.62845010036584,
+      "n_pairs": 11509
+    },
+    {
+      "bin_start": 210,
+      "bin_end": 220,
+      "lag_km": 214.98346072715938,
+      "gamma": 35.84845541383452,
+      "n_pairs": 11069
+    },
+    {
+      "bin_start": 220,
+      "bin_end": 230,
+      "lag_km": 225.0089667255284,
+      "gamma": 35.40110813841271,
+      "n_pairs": 11267
+    },
+    {
+      "bin_start": 230,
+      "bin_end": 240,
+      "lag_km": 235.02940714368833,
+      "gamma": 37.86802823265334,
+      "n_pairs": 11602
+    },
+    {
+      "bin_start": 240,
+      "bin_end": 250,
+      "lag_km": 245.0359004011529,
+      "gamma": 38.309023929679604,
+      "n_pairs": 11512
+    },
+    {
+      "bin_start": 250,
+      "bin_end": 260,
+      "lag_km": 255.11650111613747,
+      "gamma": 39.913682100591515,
+      "n_pairs": 12038
+    },
+    {
+      "bin_start": 260,
+      "bin_end": 270,
+      "lag_km": 264.96139290871974,
+      "gamma": 39.61451546889251,
+      "n_pairs": 12558
+    },
+    {
+      "bin_start": 270,
+      "bin_end": 280,
+      "lag_km": 274.9854178331478,
+      "gamma": 39.54825653413518,
+      "n_pairs": 12759
+    },
+    {
+      "bin_start": 280,
+      "bin_end": 290,
+      "lag_km": 285.08094701826946,
+      "gamma": 38.69589686655966,
+      "n_pairs": 12630
+    },
+    {
+      "bin_start": 290,
+      "bin_end": 300,
+      "lag_km": 295.08889704420466,
+      "gamma": 39.40431315840863,
+      "n_pairs": 13263
+    },
+    {
+      "bin_start": 300,
+      "bin_end": 310,
+      "lag_km": 305.0699539052145,
+      "gamma": 39.313686696731516,
+      "n_pairs": 14234
+    },
+    {
+      "bin_start": 310,
+      "bin_end": 320,
+      "lag_km": 314.9444708469825,
+      "gamma": 40.43232922565369,
+      "n_pairs": 14164
+    },
+    {
+      "bin_start": 320,
+      "bin_end": 330,
+      "lag_km": 325.0205722802998,
+      "gamma": 40.51859411213826,
+      "n_pairs": 14572
+    },
+    {
+      "bin_start": 330,
+      "bin_end": 340,
+      "lag_km": 334.9787210021936,
+      "gamma": 38.91180285202809,
+      "n_pairs": 14154
+    },
+    {
+      "bin_start": 340,
+      "bin_end": 350,
+      "lag_km": 345.0982817340088,
+      "gamma": 39.82252418691251,
+      "n_pairs": 14217
+    },
+    {
+      "bin_start": 350,
+      "bin_end": 360,
+      "lag_km": 354.99607535371786,
+      "gamma": 40.229925366522444,
+      "n_pairs": 14848
+    },
+    {
+      "bin_start": 360,
+      "bin_end": 370,
+      "lag_km": 365.037610950255,
+      "gamma": 39.35683743047499,
+      "n_pairs": 14945
+    },
+    {
+      "bin_start": 370,
+      "bin_end": 380,
+      "lag_km": 375.05430030409724,
+      "gamma": 40.112176845581274,
+      "n_pairs": 15035
+    },
+    {
+      "bin_start": 380,
+      "bin_end": 390,
+      "lag_km": 384.9805263340371,
+      "gamma": 39.89777255981766,
+      "n_pairs": 15485
+    },
+    {
+      "bin_start": 390,
+      "bin_end": 400,
+      "lag_km": 395.0211473394331,
+      "gamma": 40.065880727350866,
+      "n_pairs": 15454
+    },
+    {
+      "bin_start": 400,
+      "bin_end": 410,
+      "lag_km": 404.99380047737435,
+      "gamma": 41.6784169908073,
+      "n_pairs": 16002
+    },
+    {
+      "bin_start": 410,
+      "bin_end": 420,
+      "lag_km": 414.98282641821896,
+      "gamma": 39.98340017952441,
+      "n_pairs": 16279
+    },
+    {
+      "bin_start": 420,
+      "bin_end": 430,
+      "lag_km": 425.0119094572088,
+      "gamma": 39.88108922184997,
+      "n_pairs": 16354
+    },
+    {
+      "bin_start": 430,
+      "bin_end": 440,
+      "lag_km": 435.01763649347515,
+      "gamma": 41.83852067007272,
+      "n_pairs": 16922
+    },
+    {
+      "bin_start": 440,
+      "bin_end": 450,
+      "lag_km": 445.0062975761741,
+      "gamma": 39.21603761921244,
+      "n_pairs": 17235
+    },
+    {
+      "bin_start": 450,
+      "bin_end": 460,
+      "lag_km": 454.9737015863839,
+      "gamma": 40.62663373187504,
+      "n_pairs": 16959
+    },
+    {
+      "bin_start": 460,
+      "bin_end": 470,
+      "lag_km": 465.0157698601988,
+      "gamma": 42.19404664751278,
+      "n_pairs": 16940
+    },
+    {
+      "bin_start": 470,
+      "bin_end": 480,
+      "lag_km": 475.0213693632408,
+      "gamma": 41.67828286708526,
+      "n_pairs": 16954
+    },
+    {
+      "bin_start": 480,
+      "bin_end": 490,
+      "lag_km": 485.01293744738877,
+      "gamma": 43.041616849475844,
+      "n_pairs": 17439
+    },
+    {
+      "bin_start": 490,
+      "bin_end": 500,
+      "lag_km": 495.0475064210931,
+      "gamma": 41.921234198782564,
+      "n_pairs": 17329
+    }
+  ]
+}

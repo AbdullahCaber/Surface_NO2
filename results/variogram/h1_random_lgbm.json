@@ -2,6 +2,9 @@
   "scenario": "h1_random_lgbm",
   "part": "test",
   "n_stations": 2413,
+  "n_dropped_stations": 0,
+  "n_nan_rows_kept_stations": 0,
+  "ylim_zero": true,
   "max_km": 500,
   "bin_km": 10,
   "models": {
