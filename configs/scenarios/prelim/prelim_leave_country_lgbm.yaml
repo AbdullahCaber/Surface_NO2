@@ -1,0 +1,17 @@
+# Preliminary (EEA + S5P only, no ERA5 or static yet): leave_country split x lightgbm model. Every reported result must come from a file like this.
+# one fold per country: train on the others, test on the held-out country
+name: prelim_leave_country_lgbm
+data_path: data/scratch/station_day_s5p
+target: no2_overpass
+feature_set: s5p_cal
+filters:
+  date_start: "2022-01-01"
+  date_end: "2025-12-31"
+  only_verified: true
+split:
+  kind: leave_country
+model:
+  kind: lightgbm
+  params: {}
+seed: 0
+n_jobs: 8

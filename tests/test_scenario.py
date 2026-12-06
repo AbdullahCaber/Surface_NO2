@@ -124,13 +124,19 @@ def test_all_15_h1_scenarios_exist_and_load():
                                       "test_years": [2025], "live_years": [2026]}
 
 
-def test_all_15_prelim_scenarios_exist_and_load_from_the_subfolder():
+def test_all_18_prelim_scenarios_exist_and_load_from_the_subfolder():
     files = sorted((SCENARIO_DIR / "prelim").glob("prelim_*.yaml"))
-    assert {f.stem for f in files} == {f"prelim_{s}_{m}" for s in SPLITS for m in MODELS}
+    variants = SPLITS + ["temporal-unverified"]
+    assert {f.stem for f in files} == {f"prelim_{s}_{m}" for s in variants for m in MODELS}
     for f in files:
         s = load_scenario(f)
         split, model = f.stem[len("prelim_"):].rsplit("_", 1)
         assert s.name == f.stem
-        assert s.split_kind == split and s.model_kind == MODELS[model]
+        assert s.split_kind == split.split("-")[0] and s.model_kind == MODELS[model]
+        assert s.filters.only_verified == (split != "temporal-unverified")
+        if split.startswith("temporal"):
+            twin = load_scenario(SCENARIO_DIR / "prelim" / f"prelim_temporal_{model}.yaml")
+            assert s.split_params == twin.split_params
+            assert s.filters.date_end == twin.filters.date_end
         assert s.feature_set == "s5p_cal" and s.target == "no2_overpass"
         assert s.data_path == ROOT / "data" / "scratch" / "station_day_s5p"

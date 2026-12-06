@@ -75,3 +75,18 @@ def test_markdown_has_header_and_rows():
     assert lines[0].startswith("| split |") and "linear RMSE" in lines[0]
     assert lines[1].startswith("| ---")
     assert lines[2].startswith("| leave_country |")
+
+
+def test_scenario_name_variant_gets_its_own_rows():
+    runs = [
+        _metrics("temporal", "lightgbm", {"test": (7.0, 0.6), "live": (9.0, 0.2)},
+                 name="prelim_temporal_lgbm"),
+        _metrics("temporal", "lightgbm", {"test": (7.0, 0.6), "live": (8.0, 0.4)},
+                 name="prelim_temporal-unverified_lgbm"),
+        _metrics("random", "lightgbm", {"test": (5.0, 0.8)}, name="prelim_random_lgbm"),
+    ]
+    long, wide = h1_table(runs)  # no duplicate error: the variant is a different row
+    assert list(wide.index) == ["random", "temporal (test)", "temporal (live)",
+                                "temporal (test, unverified)", "temporal (live, unverified)"]
+    assert wide.loc["temporal (live, unverified)", "lgbm RMSE"] == "8.00 ± 0.50"
+    assert set(long["split"]) == {"random", "temporal", "temporal-unverified"}

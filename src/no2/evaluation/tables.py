@@ -1,7 +1,11 @@
 """The H1 summary table: splits as rows, models as columns, RMSE and R2 as mean ± std.
 
-Input is the list of loaded results/h1_*/metrics.json files. The temporal split gives two
-rows, its test year(s) and its live year(s); its validation year is left out of the table.
+Input is the list of loaded results/<prefix>_*/metrics.json files. The temporal split gives
+two rows, its test year(s) and its live year(s); its validation year is left out.
+
+The split shown is read from the scenario name <prefix>_<split>_<model>, so a variant such as
+prelim_temporal-unverified_lgbm becomes its own rows "temporal (test, unverified)" and
+"temporal (live, unverified)" instead of clashing with prelim_temporal_lgbm.
 """
 
 from __future__ import annotations
@@ -16,16 +20,30 @@ TABLE_PARTS = {"test", "live"}
 EMPTY = "–"
 
 
+def _split_label(m: dict) -> str:
+    """'temporal-unverified' from prelim_temporal-unverified_lgbm; else the split kind."""
+    kind = m["config"]["split"]["kind"]
+    name = m.get("scenario", "")
+    if name.count("_") >= 2:
+        middle = name.split("_", 1)[1].rsplit("_", 1)[0]
+        if middle == kind or middle.startswith(kind + "-"):
+            return middle
+    return kind
+
+
 def _row_label(split: str, part: str) -> str:
-    return f"{split} ({part})" if split == "temporal" else split
+    base, _, variant = split.partition("-")
+    if base == "temporal":
+        return f"temporal ({part}, {variant})" if variant else f"temporal ({part})"
+    return f"{base} ({variant})" if variant else base
 
 
 def _rows(metrics_list: list[dict]) -> list[dict]:
     rows = []
     for m in metrics_list:
-        split, model = m["config"]["split"]["kind"], m["config"]["model"]["kind"]
+        split, model = _split_label(m), m["config"]["model"]["kind"]
         for part, s in m["summary"].items():
-            if part not in TABLE_PARTS or (split != "temporal" and part != "test"):
+            if part not in TABLE_PARTS or (not split.startswith("temporal") and part != "test"):
                 continue
             rows.append({
                 "row": _row_label(split, part), "split": split, "part": part,
@@ -46,12 +64,15 @@ def _cell(mean, std) -> str:
     return f"{mean:.2f} ± {std:.2f}"
 
 
-def _row_order(labels) -> list[str]:
-    order = []
-    for split in SPLIT_ORDER:
-        parts = ["test", "live"] if split == "temporal" else ["test"]
-        order += [_row_label(split, p) for p in parts]
-    return [r for r in order if r in set(labels)] + sorted(set(labels) - set(order))
+def _row_order(long: pd.DataFrame) -> list[str]:
+    """Known splits in SPLIT_ORDER, each followed by its variants; test before live."""
+    def key(split: str, part: str) -> tuple:
+        base, _, variant = split.partition("-")
+        rank = SPLIT_ORDER.index(base) if base in SPLIT_ORDER else len(SPLIT_ORDER)
+        return (rank, base, variant, part != "test")
+
+    pairs = sorted(set(zip(long["split"], long["part"], strict=True)), key=lambda p: key(*p))
+    return list(dict.fromkeys(_row_label(s, p) for s, p in pairs))
 
 
 def _check_unique(long: pd.DataFrame) -> None:
@@ -89,7 +110,7 @@ def h1_table(metrics_list: list[dict]) -> tuple[pd.DataFrame, pd.DataFrame]:
         raise ValueError(f"no test or live results in the scenarios {names}")
     _check_unique(long)
     models = [m for m in MODEL_LABELS.values() if m in set(long["model"])]
-    wide = pd.DataFrame(index=pd.Index(_row_order(long["row"]), name="split"))
+    wide = pd.DataFrame(index=pd.Index(_row_order(long), name="split"))
     for model in models:
         sub = long[long["model"] == model].set_index("row")
         for metric, label in [("rmse", "RMSE"), ("r2", "R²")]:

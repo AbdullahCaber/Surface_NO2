@@ -92,3 +92,8 @@ def test_season_labels():
     dates = pd.Series(pd.to_datetime(["2023-12-05", "2023-02-28", "2023-03-01", "2023-07-15",
                                       "2023-10-31"]))
     assert season(dates).tolist() == ["DJF", "DJF", "MAM", "JJA", "SON"]
+
+
+def test_s5p_cal_set_is_satellite_plus_calendar():
+    assert FEATURE_SETS["s5p_cal"] == ["s5p_no2_umol", "month_sin", "month_cos", "dow_sin",
+                                       "dow_cos"]

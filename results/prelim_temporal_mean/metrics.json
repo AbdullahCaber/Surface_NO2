@@ -1,0 +1,190 @@
+{
+  "scenario": "prelim_temporal_mean",
+  "config": {
+    "name": "prelim_temporal_mean",
+    "data_path": "C:\\Users\\koray\\OneDrive\\Desktop\\projeler\\Surface_NO2\\data\\scratch\\station_day_s5p",
+    "target": "no2_overpass",
+    "feature_set": "s5p_cal",
+    "filters": {
+      "date_start": "2022-01-01",
+      "date_end": "2026-12-31",
+      "only_verified": true
+    },
+    "split": {
+      "kind": "temporal",
+      "train_years": [
+        2022,
+        2023
+      ],
+      "test_years": [
+        2025
+      ],
+      "val_years": [
+        2024
+      ],
+      "live_years": [
+        2026
+      ]
+    },
+    "model": {
+      "kind": "mean",
+      "params": {}
+    },
+    "seed": 0,
+    "n_jobs": 8
+  },
+  "features": {
+    "set": "s5p_cal",
+    "used": [
+      "s5p_no2_umol",
+      "month_sin",
+      "month_cos",
+      "dow_sin",
+      "dow_cos"
+    ],
+    "skipped": {}
+  },
+  "rows": {
+    "read": 3970431,
+    "after_filters": 1668532
+  },
+  "dropped": {
+    "date_range": {
+      "BE": 84,
+      "DE": 409,
+      "ES": 538,
+      "FR": 384,
+      "IT": 647,
+      "NL": 72,
+      "PL": 140
+    },
+    "only_verified": {
+      "BE": 28492,
+      "DE": 130241,
+      "ES": 155679,
+      "FR": 111522,
+      "IT": 168488,
+      "NL": 22794,
+      "PL": 41458
+    },
+    "target_notna": {
+      "BE": 8854,
+      "DE": 12340,
+      "ES": 57830,
+      "FR": 27053,
+      "IT": 46139,
+      "NL": 2543,
+      "PL": 10176
+    },
+    "s5p_notna": {
+      "BE": 79123,
+      "DE": 346916,
+      "ES": 264561,
+      "FR": 271465,
+      "IT": 341524,
+      "NL": 59991,
+      "PL": 112436
+    }
+  },
+  "verified_share_by_year": {
+    "2022": 1.0,
+    "2023": 1.0,
+    "2024": 1.0,
+    "2025": 0.999985113583359,
+    "2026": 0.03705934553684078
+  },
+  "folds": [
+    {
+      "fold": "temporal",
+      "part": "test",
+      "n_train": 866729,
+      "rmse": 10.420955151229222,
+      "mae": 7.734778017386855,
+      "r2": -0.008518724840701708,
+      "bias": 0.9577514961188858,
+      "n": 401896
+    },
+    {
+      "fold": "temporal",
+      "part": "val",
+      "n_train": 866729,
+      "rmse": 11.008497851356495,
+      "mae": 8.06325167011678,
+      "r2": -0.00452760460430679,
+      "bias": 0.7390628468439926,
+      "n": 395133
+    },
+    {
+      "fold": "temporal",
+      "part": "live",
+      "n_train": 866729,
+      "rmse": 140.99931423498137,
+      "mae": 8.635947733968786,
+      "r2": -3.546450516123123e-05,
+      "bias": 0.8396653886972909,
+      "n": 4774
+    }
+  ],
+  "summary": {
+    "test": {
+      "n_folds": 1,
+      "n_nan_folds": 0,
+      "rmse": {
+        "mean": 10.420955151229222,
+        "std": null
+      },
+      "mae": {
+        "mean": 7.734778017386855,
+        "std": null
+      },
+      "r2": {
+        "mean": -0.008518724840701708,
+        "std": null
+      },
+      "bias": {
+        "mean": 0.9577514961188858,
+        "std": null
+      }
+    },
+    "val": {
+      "n_folds": 1,
+      "n_nan_folds": 0,
+      "rmse": {
+        "mean": 11.008497851356495,
+        "std": null
+      },
+      "mae": {
+        "mean": 8.06325167011678,
+        "std": null
+      },
+      "r2": {
+        "mean": -0.00452760460430679,
+        "std": null
+      },
+      "bias": {
+        "mean": 0.7390628468439926,
+        "std": null
+      }
+    },
+    "live": {
+      "n_folds": 1,
+      "n_nan_folds": 0,
+      "rmse": {
+        "mean": 140.99931423498137,
+        "std": null
+      },
+      "mae": {
+        "mean": 8.635947733968786,
+        "std": null
+      },
+      "r2": {
+        "mean": -3.546450516123123e-05,
+        "std": null
+      },
+      "bias": {
+        "mean": 0.8396653886972909,
+        "std": null
+      }
+    }
+  }
+}

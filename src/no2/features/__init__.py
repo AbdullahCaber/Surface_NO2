@@ -4,7 +4,7 @@ Owner: Koray.
 
 - add_derived(df): new frame with wind_speed, s5p_no2_umol and cyclic calendar columns
   (month_sin/cos, dow_sin/cos), computed from the UTC date. Input is not changed.
-- FEATURE_SETS: named feature lists chosen in the scenario YAML (s5p, s5p_met, full).
+- FEATURE_SETS: named feature lists chosen in the scenario YAML (s5p, s5p_cal, s5p_met, full).
 - select_features(df, name): the columns of a set that can be used; a column that is
   missing from the table or entirely NaN is skipped with a warning (and reported).
 - season(dates): DJF / MAM / JJA / SON, for grouped errors.
@@ -29,6 +29,7 @@ CALENDAR = ["month_sin", "month_cos", "dow_sin", "dow_cos"]
 
 FEATURE_SETS: dict[str, list[str]] = {
     "s5p": ["s5p_no2_umol"],
+    "s5p_cal": ["s5p_no2_umol", *CALENDAR],  # preliminary runs, before ERA5 and static exist
     "s5p_met": ["s5p_no2_umol", *MET],
     "full": ["s5p_no2_umol", *MET, *STATIC, *CALENDAR],
 }
