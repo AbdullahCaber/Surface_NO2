@@ -20,42 +20,23 @@ from __future__ import annotations
 
 import datetime as dt
 import logging
-import os
-from collections.abc import Callable
 from pathlib import Path
 
 import pandas as pd
 
-from no2.config import ROOT, months_between
+from no2.sources import gee
+from no2.sources.gee import Fetcher
 
 log = logging.getLogger(__name__)
 
 SCALE_M = 1113.2
 OUTPUT_COLUMNS = ["station_id", "date", "s5p_no2", "s5p_version"]
 
-# Fetcher = (stations, first_day, last_day_inclusive) -> raw DataFrame from Earth Engine
-Fetcher = Callable[[pd.DataFrame, dt.date, dt.date], pd.DataFrame]
-
-
 # --------------------------------------------------------------------------- Earth Engine
 
 
-def _project_from_env() -> str:
-    project = os.environ.get("EE_PROJECT")
-    env_file = ROOT / ".env"
-    if not project and env_file.exists():
-        for line in env_file.read_text(encoding="utf-8").splitlines():
-            if line.strip().startswith("EE_PROJECT="):
-                project = line.split("=", 1)[1].strip()
-    if not project:
-        raise RuntimeError("Set EE_PROJECT in .env (see .env.example)")
-    return project
-
-
 def init(project: str | None = None) -> None:
-    import ee
-
-    ee.Initialize(project=project or _project_from_env())
+    gee.init(project)
 
 
 def make_fetcher(collection: str, band: str) -> Fetcher:
@@ -105,6 +86,20 @@ def make_fetcher(collection: str, band: str) -> Fetcher:
 # --------------------------------------------------------------------------- pure pandas
 
 
+def normalize_version(value) -> str | None:
+    """Earth Engine writes the processor version in two styles: '2.8.0' and '02.09.01'.
+
+    Both become '2.8.0' / '2.9.1' so one version is one category.
+    """
+    if value is None or pd.isna(value):
+        return None
+    parts = str(value).strip().split(".")
+    try:
+        return ".".join(str(int(p)) for p in parts)
+    except ValueError:
+        return str(value).strip()
+
+
 def to_schema(raw: pd.DataFrame) -> pd.DataFrame:
     """Earth Engine output -> station_id, date, s5p_no2 (NaN where masked), s5p_version."""
     df = raw.copy()
@@ -115,77 +110,46 @@ def to_schema(raw: pd.DataFrame) -> pd.DataFrame:
     df["station_id"] = df["station_id"].astype(str)
     df["date"] = pd.to_datetime(df["date"])
     df["s5p_no2"] = pd.to_numeric(df["s5p_no2"], errors="coerce").astype(float)
-    df["s5p_version"] = df["s5p_version"].astype("string")
+    df["s5p_version"] = df["s5p_version"].map(normalize_version).astype("string")
     return df.sort_values(["station_id", "date"]).reset_index(drop=True)
 
 
-def week_chunks(first: dt.date, last: dt.date) -> list[tuple[dt.date, dt.date]]:
-    """Split [first, last] into 7-day pieces (the last one may be shorter)."""
-    chunks, cur = [], first
-    while cur <= last:
-        end = min(cur + dt.timedelta(days=6), last)
-        chunks.append((cur, end))
-        cur = end + dt.timedelta(days=1)
-    return chunks
-
-
-def month_path(raw_dir: Path, year: int, month: int) -> Path:
-    return raw_dir / f"s5p_{year}_{month:02d}.parquet"
+week_chunks = gee.week_chunks
 
 
 def fetch_month(
     fetch: Fetcher, stations: pd.DataFrame, first: dt.date, last: dt.date
 ) -> pd.DataFrame:
     """Whole month in one request; if Earth Engine refuses (too big, timeout), week by week."""
-    try:
-        return to_schema(fetch(stations, first, last))
-    except Exception as exc:  # ee.EEException, timeouts, memory limits
-        log.warning("%s..%s in one request failed (%s); retrying week by week", first, last, exc)
-    parts = [to_schema(fetch(stations, a, b)) for a, b in week_chunks(first, last)]
-    return pd.concat(parts, ignore_index=True)
+    return gee.fetch_period(fetch, to_schema, stations, first, last)
 
 
 def download_months(
     cfg: dict, stations: pd.DataFrame, raw_dir: Path, fetch: Fetcher | None = None
 ) -> list[Path]:
     """Fetch every month of the configured period that is not on disk yet (last month: always)."""
-    start: dt.date = cfg["period"]["start_date"]
-    end: dt.date = cfg["period"]["end_date"]
-    raw_dir.mkdir(parents=True, exist_ok=True)
-    stations = stations[["station_id", "lat", "lon"]].drop_duplicates("station_id")
-
     if fetch is None:
         init()
         fetch = make_fetcher(cfg["s5p"]["collection"], cfg["s5p"]["band"])
+    return gee.download_months(cfg, stations, raw_dir, fetch, to_schema, "s5p", "s5p_no2")
 
-    paths = []
-    for year, month in months_between(start, end):
-        path = month_path(raw_dir, year, month)
-        first = max(dt.date(year, month, 1), start)
-        is_last = (year, month) == (end.year, end.month)
-        next_month = dt.date(year + month // 12, month % 12 + 1, 1)
-        last = end if is_last else next_month - dt.timedelta(days=1)
 
-        if path.exists() and not is_last:
-            log.info("skip %s (already downloaded)", path.name)
-            paths.append(path)
-            continue
-
-        log.info("S5P %s..%s for %d stations", first, last, len(stations))
-        df = fetch_month(fetch, stations, first, last)
-        tmp = path.with_suffix(".part")
-        df.to_parquet(tmp, index=False)
-        tmp.replace(path)
-        missing = 100 * df["s5p_no2"].isna().mean()
-        log.info("  %d rows, %.0f%% without a satellite value", len(df), missing)
-        paths.append(path)
-    return paths
+def is_release(version) -> bool:
+    """'2.8.0' is an operational release; '03.00.DV' (development build) is not."""
+    if version is None or pd.isna(version):
+        return True  # unknown version: keep the value
+    return all(part.isdigit() for part in str(version).split("."))
 
 
 def load(raw_dir: Path) -> pd.DataFrame:
-    files = sorted(raw_dir.glob("s5p_*.parquet"))
-    if not files:
-        raise FileNotFoundError(f"no S5P files in {raw_dir}")
-    df = pd.concat([pd.read_parquet(f) for f in files], ignore_index=True)
-    df = df.drop_duplicates(["station_id", "date"])
-    return df.sort_values(["station_id", "date"]).reset_index(drop=True)
+    df = gee.load_months(raw_dir, "s5p")
+    # files downloaded before the version fix still hold the raw style
+    df["s5p_version"] = df["s5p_version"].map(normalize_version).astype("string")
+    dev = ~df["s5p_version"].map(is_release).astype(bool)
+    if dev.any():
+        log.warning(
+            "%d rows from non-release processor versions %s: s5p_no2 set to NaN",
+            int(dev.sum()), sorted(df.loc[dev, "s5p_version"].unique()),
+        )
+        df.loc[dev, "s5p_no2"] = float("nan")
+    return df

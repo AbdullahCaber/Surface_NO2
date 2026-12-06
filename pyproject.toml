@@ -17,9 +17,6 @@ dependencies = [
 [project.optional-dependencies]
 # Downloading data (Abdullah's side). Needs network and accounts.
 data = [
-    "xarray>=2024.1",
-    "netCDF4>=1.6",
-    "cdsapi>=0.7.4",
     "earthengine-api>=1.0",
     "airbase>=1.0",
 ]
@@ -33,7 +30,6 @@ ml = [
 dev = [
     "pytest>=8",
     "ruff>=0.5",
-    "xarray>=2024.1",
 ]
 
 [tool.setuptools.packages.find]
