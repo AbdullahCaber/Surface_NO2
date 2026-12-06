@@ -7,7 +7,8 @@ Owner: Koray.
 
 Writes to results/<scenario name>/:
 - metrics.json         resolved config, features used/skipped, row counts, dropped rows per
-                       filter and country, verified share per year, metrics per fold and part,
+                       filter and country (max_target also per year), verified share per year,
+                       metrics per fold and part,
                        mean ± std over folds
 - grouped_errors.csv   metrics per country, station_type, station_area and season
 - predictions.parquet  every prediction with its fold and part (not in git), for the bootstrap
@@ -37,7 +38,7 @@ from no2.splits import Fold, make_folds
 
 log = logging.getLogger(__name__)
 
-PRED_COLUMNS = ["station_id", "date", "country", "station_type", "station_area"]
+PRED_COLUMNS = ["station_id", "date", "country", "lat", "lon", "station_type", "station_area"]
 
 
 def _run_fold(s: Scenario, df: pd.DataFrame, used: list[str], fold: Fold):
@@ -101,6 +102,7 @@ def run(s: Scenario, results_dir: Path | str = ROOT / "results") -> dict:
         "rows": {"read": loaded.n_rows_read, "after_filters": len(df)},
         "dropped": loaded.dropped,
         "verified_share_by_year": loaded.verified_share_by_year,
+        "dropped_over_max_target": loaded.dropped_over_max_target,
         "folds": rows,
         "summary": summarize(rows),
     }

@@ -37,6 +37,14 @@ def _require(df: pd.DataFrame, columns: list[str], what: str) -> None:
         raise KeyError(f"{what} is missing columns {missing}; present: {list(df.columns)}")
 
 
+def _day(dates: pd.Series, what: str) -> pd.Series:
+    """Datetimes -> midnight of their day, as datetime64[ns] (both tables are UTC days)."""
+    try:
+        return pd.to_datetime(dates).dt.normalize().astype("datetime64[ns]")
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"{what} table: cannot read the date column ({exc})") from exc
+
+
 def join_eea_s5p(eea: pd.DataFrame, s5p: pd.DataFrame) -> pd.DataFrame:
     """EEA rows with the satellite columns added; inputs are not changed."""
     _require(eea, EEA_COLUMNS, "EEA table")
@@ -45,11 +53,19 @@ def join_eea_s5p(eea: pd.DataFrame, s5p: pd.DataFrame) -> pd.DataFrame:
     if dup:
         raise ValueError(f"S5P table has {dup} duplicate (station_id, date) rows")
 
-    left = eea[EEA_COLUMNS].assign(date=pd.to_datetime(eea["date"]).astype("datetime64[ns]"))
-    right = s5p[S5P_COLUMNS].assign(date=pd.to_datetime(s5p["date"]).astype("datetime64[ns]"))
-    df = left.merge(right, on=KEY, how="left", validate="one_to_one")
+    left = eea[EEA_COLUMNS].assign(date=_day(eea["date"], "EEA"))
+    right = s5p[S5P_COLUMNS].assign(date=_day(s5p["date"], "S5P"))
+    dup = int(right.duplicated(KEY).sum())
+    if dup:  # two timestamps of one day became the same day
+        raise ValueError(f"S5P table has {dup} duplicate (station_id, day) rows after rounding")
+    df = left.merge(right, on=KEY, how="left", validate="one_to_one", indicator=True)
 
-    unmatched = len(right) - int(df["s5p_version"].notna().sum())
+    matched = int((df["_merge"] == "both").sum())
+    if len(right) and matched == 0:
+        raise ValueError(
+            "no S5P row matches an EEA row on (station_id, date): check station ids and dates"
+        )
+    unmatched = len(right) - matched
     if unmatched:
         log.info("%d S5P rows have no EEA row (no ground value) and are not used", unmatched)
     df = df[[c for c in COLUMNS if c in df.columns]].sort_values(KEY).reset_index(drop=True)

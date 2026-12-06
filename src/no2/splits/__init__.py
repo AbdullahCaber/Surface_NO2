@@ -7,7 +7,8 @@ train_idx and test_idx always, val_idx and live_idx only for the temporal split.
 
 - random(df, n_folds, seed)            row-level KFold. A station can be in train and test;
                                        on purpose, this is the optimistic reference.
-- random_station(df, n_folds, seed)    GroupKFold on station_id: a station is on one side only.
+- random_station(df, n_folds, seed)    grouped by station_id (a station is on one side only),
+                                       folds balanced by rows.
 - spatial_block(df, block_km, buffer_km, n_folds, seed)
                                        square km blocks, in seeded random order, each to
                                        the fold with the fewest rows so far; train
@@ -30,7 +31,7 @@ from dataclasses import dataclass
 
 import numpy as np
 import pandas as pd
-from sklearn.model_selection import GroupKFold, KFold
+from sklearn.model_selection import KFold
 
 log = logging.getLogger(__name__)
 
@@ -71,11 +72,31 @@ def random(df: pd.DataFrame, n_folds: int = 5, seed: int = 0) -> list[Fold]:
     return [Fold(f"fold{i}", tr, te) for i, (tr, te) in enumerate(kf.split(np.arange(len(df))))]
 
 
+def _greedy_folds(sizes: np.ndarray, n_folds: int, seed: int) -> np.ndarray:
+    """Fold of each group: groups in seeded random order, each to the lightest fold so far."""
+    order = np.random.default_rng(seed).permutation(len(sizes))
+    load = np.zeros(n_folds)
+    fold = np.empty(len(sizes), dtype=int)
+    for g in order:
+        k = int(np.argmin(load))
+        fold[g] = k
+        load[k] += sizes[g]
+    return fold
+
+
 def random_station(df: pd.DataFrame, n_folds: int = 5, seed: int = 0) -> list[Fold]:
-    gkf = GroupKFold(n_splits=n_folds, shuffle=True, random_state=seed)
-    groups = df["station_id"].to_numpy()
-    splits = gkf.split(np.arange(len(df)), groups=groups)
-    return [Fold(f"fold{i}", tr, te) for i, (tr, te) in enumerate(splits)]
+    """Station-grouped folds balanced by rows; same seed, same folds.
+
+    Replaces sklearn GroupKFold(shuffle=True), which took ~140 s on 1.7M rows.
+    """
+    stations, row_station, sizes = np.unique(
+        df["station_id"].to_numpy(dtype=str), return_inverse=True, return_counts=True
+    )
+    if len(stations) < n_folds:
+        raise ValueError(f"only {len(stations)} stations for {n_folds} folds")
+    row_fold = _greedy_folds(sizes, n_folds, seed)[row_station]
+    return [Fold(f"fold{k}", np.flatnonzero(row_fold != k), np.flatnonzero(row_fold == k))
+            for k in range(n_folds)]
 
 
 # --------------------------------------------------------------------------- spatial
@@ -113,14 +134,8 @@ def _deal_blocks(
         pd.Series(stations["station_id"].map(rows_per_station).to_numpy(), index=blocks)
         .groupby(level=0).sum()
     )
-    order = np.random.default_rng(seed).permutation(len(rows_per_block))
-    load = np.zeros(n_folds)
-    assignment = {}
-    for block in rows_per_block.index[order]:
-        k = int(np.argmin(load))
-        assignment[block] = k
-        load[k] += rows_per_block[block]
-    return assignment
+    folds = _greedy_folds(rows_per_block.to_numpy(), n_folds, seed)
+    return dict(zip(rows_per_block.index, folds.tolist(), strict=True))
 
 
 def spatial_block(

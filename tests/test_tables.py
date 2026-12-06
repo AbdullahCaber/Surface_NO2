@@ -55,10 +55,19 @@ def test_skipped_feature_count_column():
 
 def test_duplicate_split_and_model_fails_with_both_names():
     runs = [_metrics("random", "lightgbm", {"test": (5.0, 0.8)}, name="h1_random_lgbm"),
-            _metrics("random", "lightgbm", {"test": (5.1, 0.8)}, name="h1_random_lgbm_old")]
-    with pytest.raises(ValueError, match="h1_random_lgbm_old") as err:
+            _metrics("random", "lightgbm", {"test": (5.1, 0.8)}, name="old_random_lgbm")]
+    with pytest.raises(ValueError, match="old_random_lgbm") as err:
         h1_table(runs)
-    assert "h1_random_lgbm," in str(err.value) or "'h1_random_lgbm'" in str(err.value)
+    assert "'h1_random_lgbm'" in str(err.value)
+
+
+@pytest.mark.parametrize("name", ["h1_random_lgbm_old", "prelim_temporal_unverified_lgbm",
+                                  "h1_spatial_lgbm"])
+def test_scenario_name_that_does_not_match_its_split_fails(name):
+    split = "temporal" if "temporal" in name else ("spatial_block" if "spatial" in name
+                                                   else "random")
+    with pytest.raises(ValueError, match=name):
+        h1_table([_metrics(split, "lightgbm", {"test": (5.0, 0.8)}, name=name)])
 
 
 def test_empty_input_fails_clearly():
@@ -90,3 +99,11 @@ def test_scenario_name_variant_gets_its_own_rows():
                                 "temporal (test, unverified)", "temporal (live, unverified)"]
     assert wide.loc["temporal (live, unverified)", "lgbm RMSE"] == "8.00 ± 0.50"
     assert set(long["split"]) == {"random", "temporal", "temporal-unverified"}
+
+
+def test_spatial_sensitivity_variant_is_labelled_by_its_buffer():
+    runs = [_metrics("spatial_block", "lightgbm", {"test": (6.0, 0.6)}),
+            _metrics("spatial_block", "lightgbm", {"test": (6.5, 0.5)},
+                     name="h1_spatial_block-sens300_lgbm")]
+    long, wide = h1_table(runs)
+    assert list(wide.index) == ["spatial_block", "spatial_block (buffer 300)"]

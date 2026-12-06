@@ -8,6 +8,7 @@
       date_start: "2022-01-01"
       date_end: "2025-12-31"
       only_verified: true
+      max_target: 500                    # ug/m3; rows above it (either target) are dropped
     split:
       kind: random                       # random | random_station | spatial_block | temporal
       n_folds: 5                         #   | leave_country; parameters depend on the kind
@@ -75,7 +76,8 @@ class Scenario:
             "name": self.name, "data_path": str(self.data_path), "target": self.target,
             "feature_set": self.feature_set,
             "filters": {"date_start": self.filters.date_start, "date_end": self.filters.date_end,
-                        "only_verified": self.filters.only_verified},
+                        "only_verified": self.filters.only_verified,
+                        "max_target": self.filters.max_target},
             "split": {"kind": self.split_kind, **self.split_params},
             "model": {"kind": self.model_kind, "params": dict(self.model_params)},
             "seed": self.seed, "n_jobs": self.n_jobs,
@@ -137,7 +139,7 @@ def _parse_filters(raw: Any, problems: list[str]) -> Filters:
     if not isinstance(raw, dict):
         problems.append("filters must be a mapping")
         return base
-    for key in sorted(set(raw) - {"date_start", "date_end", "only_verified"}):
+    for key in sorted(set(raw) - {"date_start", "date_end", "only_verified", "max_target"}):
         problems.append(f"filters.{key} is not a known filter")
     start = _parse_date(raw, "date_start", base.date_start, problems)
     end = _parse_date(raw, "date_end", base.date_end, problems)
@@ -147,7 +149,12 @@ def _parse_filters(raw: Any, problems: list[str]) -> Filters:
     if not isinstance(only_verified, bool):
         problems.append(f"filters.only_verified must be true or false, got {only_verified!r}")
         only_verified = base.only_verified
-    return Filters(date_start=start, date_end=end, only_verified=only_verified)
+    max_target = raw.get("max_target", base.max_target)
+    if isinstance(max_target, bool) or not isinstance(max_target, int | float) or max_target <= 0:
+        problems.append(f"filters.max_target must be a number > 0 (ug/m3), got {max_target!r}")
+        max_target = base.max_target
+    return Filters(date_start=start, date_end=end, only_verified=only_verified,
+                   max_target=float(max_target))
 
 
 def _check_temporal(params: dict, filters: Filters, problems: list[str]) -> None:

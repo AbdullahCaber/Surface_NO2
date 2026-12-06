@@ -177,3 +177,26 @@ def test_indices_are_positions_not_labels(table):
     shifted = table.set_index(table.index + 10_000)
     folds = leave_country(shifted)
     assert max(f.test_idx.max() for f in folds) < len(shifted)
+
+
+def _big_table(n_rows: int = 500_000, n_stations: int = 2_000) -> pd.DataFrame:
+    rng = np.random.default_rng(0)
+    sizes = rng.integers(50, 450, n_stations)
+    ids = np.repeat([f"S{i:04d}" for i in range(n_stations)], sizes)[:n_rows]
+    return pd.DataFrame({"station_id": ids})
+
+
+def test_random_station_is_fast_and_deterministic():
+    import time
+
+    df = _big_table()
+    start = time.perf_counter()
+    a = random_station(df, n_folds=5, seed=0)
+    assert time.perf_counter() - start < 3.0
+    b = random_station(df, n_folds=5, seed=0)
+    c = random_station(df, n_folds=5, seed=1)
+    assert all(np.array_equal(x.test_idx, y.test_idx) for x, y in zip(a, b, strict=True))
+    assert any(not np.array_equal(x.test_idx, y.test_idx) for x, y in zip(a, c, strict=True))
+    sizes = [len(f.test_idx) for f in a]
+    assert max(sizes) / min(sizes) < 1.05  # folds balanced by rows
+    assert sorted(np.concatenate([f.test_idx for f in a])) == list(range(len(df)))

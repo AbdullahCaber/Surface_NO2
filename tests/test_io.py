@@ -20,6 +20,7 @@ ALL_YEARS = Filters(date_start="2022-01-01", date_end="2026-12-31", only_verifie
 def test_default_filters():
     f = Filters()
     assert (f.date_start, f.date_end, f.only_verified) == ("2022-01-01", "2025-12-31", True)
+    assert f.max_target == 500.0
 
 
 def test_reads_every_partition_with_random_file_names(table, tmp_path):
@@ -67,7 +68,8 @@ def test_dropped_counts_add_up_per_country(table):
         n_dropped = sum(step.get(country, 0) for step in out.dropped.values())
         n_kept = int((out.df["country"] == country).sum())
         assert n_dropped + n_kept == n_read
-    assert list(out.dropped) == ["date_range", "only_verified", "target_notna", "s5p_notna"]
+    assert list(out.dropped) == ["date_range", "only_verified", "max_target", "target_notna",
+                                 "s5p_notna"]
     assert out.n_rows_read == len(table)
 
 
@@ -117,3 +119,33 @@ def test_load_station_day_reads_and_filters(table, tmp_path):
     out = load_station_day(root, "no2_overpass", Filters())
     assert 0 < len(out.df) < len(table)
     assert out.n_rows_read == len(table)
+
+
+def test_max_target_drops_implausible_values_in_either_target(table):
+    bad = table.copy()
+    bad.loc[0, "no2_overpass"] = 9724.1   # overpass too high
+    bad.loc[1, "no2_daily"] = 1198.5      # daily too high, overpass fine
+    bad.loc[2, "no2_overpass"] = 500.0    # at the limit: kept
+    out = apply_filters(bad, "no2_overpass", ALL_YEARS)
+    keys = set(zip(out.df["station_id"], out.df["date"], strict=True))
+    row = lambda i: (bad.loc[i, "station_id"], bad.loc[i, "date"])  # noqa: E731
+    assert row(0) not in keys and row(1) not in keys
+    usable = lambda i: bad.loc[i, ["no2_overpass", "s5p_no2"]].notna().all()  # noqa: E731
+    assert (row(2) in keys) == usable(2)
+    assert sum(out.dropped["max_target"].values()) == 2
+
+
+def test_max_target_counts_by_country_and_year(table):
+    bad = table.copy()
+    bad.loc[0, "no2_overpass"] = 9724.1
+    out = apply_filters(bad, "no2_overpass", ALL_YEARS)
+    country, year = bad.loc[0, "country"], int(bad.loc[0, "date"].year)
+    assert out.dropped_over_max_target == {country: {year: 1}}
+
+
+def test_max_target_applies_to_both_target_columns(table):
+    out = apply_filters(table, "no2_daily", Filters(only_verified=False, max_target=1.0))
+    assert sum(out.dropped["max_target"].values()) > 0
+    assert (out.df["no2_daily"] <= 1.0).all()
+    assert (out.df["no2_overpass"].dropna() <= 1.0).all()
+    assert out.df["no2_overpass"].isna().any()  # NaN in the other column is not dropped

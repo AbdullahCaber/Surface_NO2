@@ -21,18 +21,32 @@ EMPTY = "–"
 
 
 def _split_label(m: dict) -> str:
-    """'temporal-unverified' from prelim_temporal-unverified_lgbm; else the split kind."""
+    """'temporal-unverified' from prelim_temporal-unverified_lgbm.
+
+    The name must be <prefix>_<split>[-variant]_<model> with <split> equal to the
+    configured split kind; otherwise a ValueError names the scenario. A result without a
+    scenario name falls back to the split kind.
+    """
     kind = m["config"]["split"]["kind"]
     name = m.get("scenario", "")
-    if name.count("_") >= 2:
-        middle = name.split("_", 1)[1].rsplit("_", 1)[0]
-        if middle == kind or middle.startswith(kind + "-"):
-            return middle
-    return kind
+    if not name:
+        return kind
+    middle = name.split("_", 1)[1].rsplit("_", 1)[0] if name.count("_") >= 2 else ""
+    if middle == kind or middle.startswith(kind + "-"):
+        return middle
+    raise ValueError(
+        f"scenario {name!r}: the name must look like <prefix>_{kind}[-variant]_<model> "
+        f"because its split kind is {kind!r}"
+    )
+
+
+# scenario-name variant -> how the row reads in the table
+VARIANT_LABELS = {"sens300": "buffer 300"}
 
 
 def _row_label(split: str, part: str) -> str:
     base, _, variant = split.partition("-")
+    variant = VARIANT_LABELS.get(variant, variant)
     if base == "temporal":
         return f"temporal ({part}, {variant})" if variant else f"temporal ({part})"
     return f"{base} ({variant})" if variant else base

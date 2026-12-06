@@ -78,3 +78,27 @@ def test_main_refuses_to_write_into_processed(parts, tmp_path):
     code = main(["--eea", str(tmp_path / "eea.parquet"), "--s5p", str(tmp_path / "s5p.parquet"),
                  "--out", str(tmp_path / "data" / "processed" / "station_day")])
     assert code == 2
+
+
+def test_dates_with_a_time_of_day_still_match(parts):
+    eea, s5p = parts
+    with_time = s5p.assign(date=s5p["date"] + pd.Timedelta(hours=11, minutes=30))
+    df = join_eea_s5p(eea, with_time)
+    assert df["s5p_no2"].notna().sum() == s5p["s5p_no2"].notna().sum()
+
+
+def test_no_match_at_all_is_an_error(parts):
+    eea, s5p = parts
+    shifted = s5p.assign(date=s5p["date"] + pd.Timedelta(days=4000))
+    with pytest.raises(ValueError, match="no S5P row matches"):
+        join_eea_s5p(eea, shifted)
+
+
+def test_unmatched_count_ignores_missing_versions(parts, caplog):
+    eea, s5p = parts
+    extra = pd.DataFrame({"station_id": ["XX999"], "date": [pd.Timestamp("2023-01-01")],
+                          "s5p_no2": [1e-5], "s5p_version": [None]})
+    no_version = s5p.assign(s5p_version=None)
+    with caplog.at_level("INFO", logger="no2.interim"):
+        join_eea_s5p(eea, pd.concat([no_version, extra], ignore_index=True))
+    assert "1 S5P rows have no EEA row" in caplog.text

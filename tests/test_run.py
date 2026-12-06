@@ -37,7 +37,9 @@ def test_random_lgbm_end_to_end(data_dir, tmp_path):
     assert "ndvi" not in saved["features"]["used"]
     assert "s5p_no2_umol" in saved["features"]["used"]
     assert saved["rows"]["read"] == 6000 and 0 < saved["rows"]["after_filters"] < 6000
-    assert set(saved["dropped"]) == {"date_range", "only_verified", "target_notna", "s5p_notna"}
+    assert set(saved["dropped"]) == {"date_range", "only_verified", "max_target", "target_notna",
+                                     "s5p_notna"}
+    assert "dropped_over_max_target" in saved
     assert set(saved["verified_share_by_year"]) == {"2022", "2023", "2024", "2025"}
     assert len(saved["folds"]) == 5
     assert saved["summary"]["test"]["n_folds"] == 5
@@ -45,7 +47,8 @@ def test_random_lgbm_end_to_end(data_dir, tmp_path):
 
     pred = pd.read_parquet(folder / "predictions.parquet")
     assert len(pred) == saved["rows"]["after_filters"]  # every row tested exactly once
-    assert {"station_id", "date", "fold", "part", "y_true", "y_pred", "season"} <= set(pred.columns)
+    assert {"station_id", "date", "fold", "part", "y_true", "y_pred", "season", "lat",
+            "lon"} <= set(pred.columns)
 
     grouped = pd.read_csv(folder / "grouped_errors.csv")
     assert set(grouped["group"]) == {"country", "station_type", "station_area", "season"}
