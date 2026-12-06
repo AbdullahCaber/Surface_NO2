@@ -161,3 +161,35 @@ def test_spatial_sensitivity_scenario_differs_only_in_buffer():
     assert sens.split_params == {**main.split_params, "buffer_km": 300}
     assert sens.to_dict() | {"name": "", "split": None} == main.to_dict() | {"name": "",
                                                                             "split": None}
+
+
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), float("-inf")])
+def test_max_target_rejects_nan_and_inf(bad):
+    with pytest.raises(ConfigError, match="max_target"):
+        parse_scenario(_base(filters={"max_target": bad}))
+
+
+def test_max_target_nan_from_yaml_is_rejected(tmp_path):
+    import yaml
+
+    raw = yaml.safe_load("filters:\n  max_target: .nan\n")
+    with pytest.raises(ConfigError, match="max_target"):
+        parse_scenario(_base(filters=raw["filters"]))
+
+
+ABL_SPLITS = ["random", "random_station", "spatial_block", "leave_country"]
+
+
+def test_all_4_ablation_scenarios_exist_and_load():
+    files = sorted((SCENARIO_DIR / "ablation").glob("abl_*.yaml"))
+    assert {f.stem for f in files} == {f"abl_{s}_lgbm" for s in ABL_SPLITS}
+    for f in files:
+        s = load_scenario(f)
+        h1 = load_scenario(SCENARIO_DIR / f"h1_{s.split_kind}_lgbm.yaml")
+        assert s.feature_set == "no_static" and s.model_kind == "lightgbm"
+        assert s.filters.only_verified is False and s.filters.max_target == 500
+        # same as the h1 lgbm run except the feature set
+        assert s.to_dict() | {"name": "", "feature_set": ""} == h1.to_dict() | {
+            "name": "", "feature_set": ""}
+        if s.split_kind == "spatial_block":
+            assert (s.split_params["block_km"], s.split_params["buffer_km"]) == (300, 150)

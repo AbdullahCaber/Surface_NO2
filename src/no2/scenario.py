@@ -24,6 +24,7 @@ Every problem is collected and raised together as one ConfigError.
 from __future__ import annotations
 
 import datetime as dt
+import math
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -150,8 +151,11 @@ def _parse_filters(raw: Any, problems: list[str]) -> Filters:
         problems.append(f"filters.only_verified must be true or false, got {only_verified!r}")
         only_verified = base.only_verified
     max_target = raw.get("max_target", base.max_target)
-    if isinstance(max_target, bool) or not isinstance(max_target, int | float) or max_target <= 0:
-        problems.append(f"filters.max_target must be a number > 0 (ug/m3), got {max_target!r}")
+    if (isinstance(max_target, bool) or not isinstance(max_target, int | float)
+            or not math.isfinite(max_target) or max_target <= 0):
+        problems.append(
+            f"filters.max_target must be a finite number > 0 (ug/m3), got {max_target!r}"
+        )
         max_target = base.max_target
     return Filters(date_start=start, date_end=end, only_verified=only_verified,
                    max_target=float(max_target))

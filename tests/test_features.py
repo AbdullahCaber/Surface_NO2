@@ -97,3 +97,10 @@ def test_season_labels():
 def test_s5p_cal_set_is_satellite_plus_calendar():
     assert FEATURE_SETS["s5p_cal"] == ["s5p_no2_umol", "month_sin", "month_cos", "dow_sin",
                                        "dow_cos"]
+
+
+def test_no_static_is_full_without_the_static_layers():
+    from no2.features import STATIC
+
+    assert FEATURE_SETS["no_static"] == [c for c in FEATURE_SETS["full"] if c not in STATIC]
+    assert set(STATIC) == {"built_frac", "tree_frac", "ndvi", "elevation"}

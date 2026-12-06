@@ -55,15 +55,27 @@ MODELS = {"spherical": spherical, "exponential": exponential}
 
 
 def station_residuals(pred: pd.DataFrame, part: str = "test") -> pd.DataFrame:
-    """station_id, lat, lon, residual (mean y_true - y_pred), n (rows) for one part."""
+    """station_id, lat, lon, residual (mean y_true - y_pred), n (rows) for one part.
+
+    Stations without coordinates or without any residual are dropped and logged; the count
+    is in out.attrs["n_dropped_stations"].
+    """
     sub = pred[pred["part"] == part]
     sub = sub.assign(residual=sub["y_true"] - sub["y_pred"])
-    return (
+    per_station = (
         sub.groupby("station_id")
         .agg(lat=("lat", "first"), lon=("lon", "first"), residual=("residual", "mean"),
-             n=("residual", "size"))
+             n=("residual", "count"))
         .reset_index()
     )
+    ok = per_station[["lat", "lon", "residual"]].notna().all(axis=1)
+    n_dropped = int((~ok).sum())
+    if n_dropped:
+        log.warning("%d stations dropped (no lat/lon or no residual): %s", n_dropped,
+                    per_station.loc[~ok, "station_id"].head(10).tolist())
+    out = per_station[ok].reset_index(drop=True)
+    out.attrs["n_dropped_stations"] = n_dropped
+    return out
 
 
 def empirical_semivariogram(lat, lon, values, max_km: float = 500, bin_km: float = 10):
@@ -183,6 +195,7 @@ def main(argv: list[str] | None = None) -> int:
              + ("" if fit["meaningful"] else "  [fit not meaningful]"))
     _plot(bins, fit, title, out_dir / f"{args.scenario}.png")
     result = {"scenario": args.scenario, "part": args.part, "n_stations": len(res),
+              "n_dropped_stations": res.attrs["n_dropped_stations"],
               "max_km": args.max_km, "bin_km": args.bin_km, **fit,
               "range_definition": "distance where the model reaches the sill "
                                   "(exponential: practical range, 95 % of the sill)",

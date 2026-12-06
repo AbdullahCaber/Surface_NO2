@@ -138,3 +138,16 @@ def test_main_records_nugget_share_and_the_decision(tmp_path):
     assert saved["decision"] == {"block_km": 300.0, "buffer_km": 150.0,
                                  "reason": "capped at 300 km"}
     assert set(saved["models"]["spherical"]) >= {"range_km", "nugget", "psill"}
+
+
+def test_stations_with_nan_coordinates_or_residual_are_dropped_and_logged(caplog):
+    pred = pd.DataFrame({
+        "station_id": ["A", "B", "C", "D"], "lat": [45.0, np.nan, 46.0, 46.5],
+        "lon": [5.0, 6.0, 6.0, 6.5], "part": "test",
+        "y_true": [10.0, 5.0, 7.0, np.nan], "y_pred": [9.0, 7.0, 6.0, 1.0],
+    })
+    with caplog.at_level("WARNING", logger="no2.evaluation.variogram"):
+        out = station_residuals(pred)
+    assert list(out["station_id"]) == ["A", "C"]
+    assert "2 stations" in caplog.text
+    assert out.attrs["n_dropped_stations"] == 2
