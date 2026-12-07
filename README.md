@@ -55,6 +55,17 @@ python scripts/static.py              # -> data/interim/static.parquet (WorldCov
 python scripts/build.py               # -> data/processed/station_day/ + report.txt
 ```
 
+After this first full run, new days come with one command:
+
+```bash
+python scripts/update.py --dry-run    # show the window it would recompute
+python scripts/update.py              # EEA unverified + S5P + ERA5 + new stations' static + build
+```
+
+It recomputes the last 30 days (`--refresh-days`) because unverified EEA values are revised
+and Earth Engine adds late days, and rewrites only the affected years of `station_day/`.
+When the EEA publishes a new verified year, run `eea.py download` and `eea.py process` fully.
+
 ERA5 used to be downloaded from the Copernicus Climate Data Store (CDS); its queue made
 that impractical, so the CDS code was removed. It is in the git history: find the commit
 with `git log --oneline -- src/no2/sources/era5.py` and restore it with

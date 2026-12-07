@@ -107,12 +107,17 @@ def clip_accumulated(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def download_months(
-    cfg: dict, stations: pd.DataFrame, raw_dir: Path, fetch: Fetcher | None = None
+    cfg: dict,
+    stations: pd.DataFrame,
+    raw_dir: Path,
+    fetch: Fetcher | None = None,
+    refresh_from: dt.date | None = None,
 ) -> list[Path]:
     if fetch is None:
         gee.init()
         fetch = make_fetcher()
-    return gee.download_months(cfg, stations, raw_dir, fetch, to_schema, "era5", "blh")
+    return gee.download_months(cfg, stations, raw_dir, fetch, to_schema, "era5", "blh",
+                              refresh_from=refresh_from)
 
 
 def load(raw_dir: Path) -> pd.DataFrame:

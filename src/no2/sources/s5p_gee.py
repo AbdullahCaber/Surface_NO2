@@ -125,13 +125,18 @@ def fetch_month(
 
 
 def download_months(
-    cfg: dict, stations: pd.DataFrame, raw_dir: Path, fetch: Fetcher | None = None
+    cfg: dict,
+    stations: pd.DataFrame,
+    raw_dir: Path,
+    fetch: Fetcher | None = None,
+    refresh_from: dt.date | None = None,
 ) -> list[Path]:
     """Fetch every month of the configured period that is not on disk yet (last month: always)."""
     if fetch is None:
         init()
         fetch = make_fetcher(cfg["s5p"]["collection"], cfg["s5p"]["band"])
-    return gee.download_months(cfg, stations, raw_dir, fetch, to_schema, "s5p", "s5p_no2")
+    return gee.download_months(cfg, stations, raw_dir, fetch, to_schema, "s5p", "s5p_no2",
+                              refresh_from=refresh_from)
 
 
 def is_release(version) -> bool:

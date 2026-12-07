@@ -15,6 +15,7 @@ changes them, the first run fails with a message that lists the columns actually
 from __future__ import annotations
 
 import asyncio
+import datetime as dt
 import logging
 from collections.abc import Iterable
 from pathlib import Path
@@ -66,14 +67,25 @@ COUNTRY_CODES = {
 # --------------------------------------------------------------------------- download
 
 
-def download(cfg: dict, raw_dir: Path) -> None:
-    """Download hourly NO2 (verified + unverified) for cfg['countries'] and the metadata CSV."""
+def download(
+    cfg: dict,
+    raw_dir: Path,
+    datasets: Iterable[str] = ("verified", "unverified"),
+    overwrite: bool = False,
+) -> None:
+    """Download hourly NO2 for cfg['countries'] and the metadata CSV.
+
+    airbase skips files that are already on disk. The unverified (E2a) files grow every day,
+    so an update has to pass overwrite=True to get the new days.
+    """
     from airbase.parquet_api import AggregationType, Dataset
     from airbase.parquet_api import download as airbase_download
 
     countries = set(cfg["countries"])
     pollutant = {cfg["eea"]["pollutant"]}
-    for name, dataset in [("verified", Dataset.Verified), ("unverified", Dataset.Unverified)]:
+    known = {"verified": Dataset.Verified, "unverified": Dataset.Unverified}
+    for name in datasets:
+        dataset = known[name]
         target = raw_dir / name
         target.mkdir(parents=True, exist_ok=True)
         log.info("EEA %s -> %s", name, target)
@@ -86,6 +98,7 @@ def download(cfg: dict, raw_dir: Path) -> None:
                 frequency=AggregationType.Hourly,
                 metadata=False,
                 country_subdir=True,
+                overwrite=overwrite,
                 quiet=False,
             )
         )
@@ -184,12 +197,21 @@ def hourly_to_daily(hourly: pd.DataFrame, cfg: dict) -> pd.DataFrame:
 
 
 def read_hourly_file(path: Path, start: pd.Timestamp, end: pd.Timestamp) -> pd.DataFrame:
-    """Read one parquet file, only the needed columns and the configured period."""
-    df = pd.read_parquet(path)
-    _require(df, RAW_COLUMNS, f"EEA hourly file {path.name}")
-    df = df[RAW_COLUMNS]
+    """Read one parquet file, only the needed columns and the configured period.
+
+    The period is also passed to the parquet reader, so files whose data lie outside it
+    (e.g. old years during an update) are mostly skipped without being read.
+    """
+    stop = end + pd.Timedelta(days=1)
+    try:
+        df = pd.read_parquet(path, columns=RAW_COLUMNS,
+                             filters=[("Start", ">=", start), ("Start", "<", stop)])
+    except Exception:  # missing column or a Start type the filter can't compare
+        df = pd.read_parquet(path)
+        _require(df, RAW_COLUMNS, f"EEA hourly file {path.name}")
+        df = df[RAW_COLUMNS]
     t = pd.to_datetime(df["Start"])
-    return df[(t >= start) & (t < end + pd.Timedelta(days=1))]
+    return df[(t >= start) & (t < stop)]
 
 
 def load_metadata(path: Path, pollutant: str = "NO2") -> pd.DataFrame:
@@ -239,10 +261,19 @@ def points_to_stations(daily: pd.DataFrame, meta: pd.DataFrame) -> pd.DataFrame:
     ]
 
 
-def process(cfg: dict, raw_dir: Path) -> pd.DataFrame:
-    """All downloaded files -> EEA part of station_day. Verified data wins where both exist."""
-    start = pd.Timestamp(cfg["period"]["start_date"])
-    end = pd.Timestamp(cfg["period"]["end_date"])
+def process(
+    cfg: dict,
+    raw_dir: Path,
+    start: dt.date | None = None,
+    end: dt.date | None = None,
+    log_every: int = 250,
+) -> pd.DataFrame:
+    """All downloaded files -> EEA part of station_day. Verified data wins where both exist.
+
+    start/end default to the configured period; an update passes a shorter window.
+    """
+    start = pd.Timestamp(start or cfg["period"]["start_date"])
+    end = pd.Timestamp(end or cfg["period"]["end_date"])
     countries = set(cfg["countries"])
     meta = load_metadata(raw_dir / "metadata.csv", cfg["eea"]["pollutant"])
 
@@ -250,7 +281,9 @@ def process(cfg: dict, raw_dir: Path) -> pd.DataFrame:
     for priority, name in enumerate(["verified", "unverified"]):
         files = sorted((raw_dir / name).rglob("*.parquet"))
         log.info("EEA %s: %d files", name, len(files))
-        for path in files:
+        for i, path in enumerate(files, 1):
+            if i % log_every == 0 or i == len(files):
+                log.info("  %s %d/%d files", name, i, len(files))
             hourly = read_hourly_file(path, start, end)
             if hourly.empty:
                 continue
