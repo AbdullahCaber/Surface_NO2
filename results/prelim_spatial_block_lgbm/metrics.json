@@ -1,0 +1,154 @@
+{
+  "scenario": "prelim_spatial_block_lgbm",
+  "config": {
+    "name": "prelim_spatial_block_lgbm",
+    "data_path": "C:\\Users\\koray\\OneDrive\\Desktop\\projeler\\Surface_NO2\\data\\scratch\\station_day_s5p",
+    "target": "no2_overpass",
+    "feature_set": "s5p_cal",
+    "filters": {
+      "date_start": "2022-01-01",
+      "date_end": "2025-12-31",
+      "only_verified": true
+    },
+    "split": {
+      "kind": "spatial_block",
+      "block_km": 50,
+      "buffer_km": 50,
+      "n_folds": 5
+    },
+    "model": {
+      "kind": "lightgbm",
+      "params": {}
+    },
+    "seed": 0,
+    "n_jobs": 8
+  },
+  "features": {
+    "set": "s5p_cal",
+    "used": [
+      "s5p_no2_umol",
+      "month_sin",
+      "month_cos",
+      "dow_sin",
+      "dow_cos"
+    ],
+    "skipped": {}
+  },
+  "rows": {
+    "read": 3970431,
+    "after_filters": 1663758
+  },
+  "dropped": {
+    "date_range": {
+      "BE": 29349,
+      "DE": 131420,
+      "ES": 166014,
+      "FR": 114418,
+      "IT": 180366,
+      "NL": 22868,
+      "PL": 41850
+    },
+    "only_verified": {
+      "DE": 6,
+      "IT": 6
+    },
+    "target_notna": {
+      "BE": 8081,
+      "DE": 11564,
+      "ES": 48033,
+      "FR": 24541,
+      "IT": 42940,
+      "NL": 2541,
+      "PL": 9924
+    },
+    "s5p_notna": {
+      "BE": 79123,
+      "DE": 346916,
+      "ES": 264561,
+      "FR": 271465,
+      "IT": 338260,
+      "NL": 59991,
+      "PL": 112436
+    }
+  },
+  "verified_share_by_year": {
+    "2022": 1.0,
+    "2023": 1.0,
+    "2024": 1.0,
+    "2025": 0.999985113583359
+  },
+  "folds": [
+    {
+      "fold": "fold0",
+      "part": "test",
+      "n_train": 828521,
+      "rmse": 9.483137514231917,
+      "mae": 6.277434707148559,
+      "r2": 0.2901398133412957,
+      "bias": -0.07593516638664055,
+      "n": 328924
+    },
+    {
+      "fold": "fold1",
+      "part": "test",
+      "n_train": 753589,
+      "rmse": 9.451544232954335,
+      "mae": 6.402613893849129,
+      "r2": 0.2831248409470667,
+      "bias": -0.02087740933595862,
+      "n": 330032
+    },
+    {
+      "fold": "fold2",
+      "part": "test",
+      "n_train": 749658,
+      "rmse": 9.892282071476139,
+      "mae": 6.544367289731342,
+      "r2": 0.1680174745802797,
+      "bias": -0.05640438733221284,
+      "n": 329378
+    },
+    {
+      "fold": "fold3",
+      "part": "test",
+      "n_train": 763674,
+      "rmse": 9.485857499423016,
+      "mae": 6.71441228580174,
+      "r2": 0.35324652851378613,
+      "bias": 0.08602930202034824,
+      "n": 334869
+    },
+    {
+      "fold": "fold4",
+      "part": "test",
+      "n_train": 896959,
+      "rmse": 8.78857618431443,
+      "mae": 6.061497634126032,
+      "r2": 0.33481382191556985,
+      "bias": 0.3615124476891211,
+      "n": 340555
+    }
+  ],
+  "summary": {
+    "test": {
+      "n_folds": 5,
+      "n_nan_folds": 0,
+      "rmse": {
+        "mean": 9.420279500479968,
+        "std": 0.3971978707195073
+      },
+      "mae": {
+        "mean": 6.40006516213136,
+        "std": 0.24965471842728074
+      },
+      "r2": {
+        "mean": 0.2858684958595996,
+        "std": 0.072197782581879
+      },
+      "bias": {
+        "mean": 0.058864957330931465,
+        "std": 0.18038177933032495
+      }
+    }
+  }
+}

@@ -1,0 +1,5 @@
+row,split,part,model,scenario,n_skipped_features,n_folds,rmse_mean,rmse_std,r2_mean,r2_std
+leave_country,leave_country,test,lgbm,abl_leave_country_lgbm,0,7,8.998681455332006,1.1279782154049365,0.3103324971015184,0.09603921123876677
+random,random,test,lgbm,abl_random_lgbm,0,5,8.915025259322029,0.012143107308405985,0.3641847647117061,0.00084590133943578
+random_station,random_station,test,lgbm,abl_random_station_lgbm,0,5,9.016235275856252,0.7115289804350652,0.34799404112091487,0.027281741499167015
+spatial_block,spatial_block,test,lgbm,abl_spatial_block_lgbm,0,5,9.26599434740462,0.6643248496146446,0.27997849590920393,0.0822598629175227

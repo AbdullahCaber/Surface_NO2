@@ -1,0 +1,391 @@
+{
+  "scenario": "h1_random_lgbm",
+  "part": "test",
+  "n_stations": 2413,
+  "n_dropped_stations": 0,
+  "n_nan_rows_kept_stations": 0,
+  "ylim_zero": true,
+  "max_km": 500,
+  "bin_km": 10,
+  "models": {
+    "spherical": {
+      "nugget": 3.8264242381377502,
+      "psill": 0.8535863768273674,
+      "range_km": 398.96180121952517,
+      "wrmse": 0.11936250445979822,
+      "converged": true
+    },
+    "exponential": {
+      "nugget": 3.7291319672924184,
+      "psill": 1.0735804955015977,
+      "range_km": 572.9474309468645,
+      "wrmse": 0.12007156478669861,
+      "converged": true
+    }
+  },
+  "best": "spherical",
+  "range_km": 398.96180121952517,
+  "spatial_share": 0.18238983777042772,
+  "nugget_share": 0.8176101622295724,
+  "flat_wrmse": 0.2437264198680046,
+  "gain_over_flat": 0.5102602970804659,
+  "meaningful": true,
+  "range_definition": "distance where the model reaches the sill (exponential: practical range, 95 % of the sill)",
+  "bins": [
+    {
+      "bin_start": 0,
+      "bin_end": 10,
+      "lag_km": 5.216640249984043,
+      "gamma": 4.30654891284901,
+      "n_pairs": 3584
+    },
+    {
+      "bin_start": 10,
+      "bin_end": 20,
+      "lag_km": 14.91611937473,
+      "gamma": 3.629289909406196,
+      "n_pairs": 3298
+    },
+    {
+      "bin_start": 20,
+      "bin_end": 30,
+      "lag_km": 24.942041279729228,
+      "gamma": 3.8432205744908767,
+      "n_pairs": 3157
+    },
+    {
+      "bin_start": 30,
+      "bin_end": 40,
+      "lag_km": 35.19733830222415,
+      "gamma": 3.776726220725229,
+      "n_pairs": 3677
+    },
+    {
+      "bin_start": 40,
+      "bin_end": 50,
+      "lag_km": 45.184536669905455,
+      "gamma": 3.859439167304566,
+      "n_pairs": 5053
+    },
+    {
+      "bin_start": 50,
+      "bin_end": 60,
+      "lag_km": 55.020130721047664,
+      "gamma": 3.7925042224618304,
+      "n_pairs": 5277
+    },
+    {
+      "bin_start": 60,
+      "bin_end": 70,
+      "lag_km": 65.02035308709749,
+      "gamma": 3.9849372433872774,
+      "n_pairs": 5591
+    },
+    {
+      "bin_start": 70,
+      "bin_end": 80,
+      "lag_km": 75.15271860613854,
+      "gamma": 4.246769347780517,
+      "n_pairs": 6053
+    },
+    {
+      "bin_start": 80,
+      "bin_end": 90,
+      "lag_km": 85.11333295306137,
+      "gamma": 4.062858846581448,
+      "n_pairs": 6687
+    },
+    {
+      "bin_start": 90,
+      "bin_end": 100,
+      "lag_km": 94.95061293368344,
+      "gamma": 4.311688490710003,
+      "n_pairs": 6918
+    },
+    {
+      "bin_start": 100,
+      "bin_end": 110,
+      "lag_km": 105.13509269697286,
+      "gamma": 4.125481122266187,
+      "n_pairs": 7488
+    },
+    {
+      "bin_start": 110,
+      "bin_end": 120,
+      "lag_km": 115.01895239046304,
+      "gamma": 4.134605188019656,
+      "n_pairs": 7866
+    },
+    {
+      "bin_start": 120,
+      "bin_end": 130,
+      "lag_km": 125.04535410740297,
+      "gamma": 4.203136103522826,
+      "n_pairs": 8093
+    },
+    {
+      "bin_start": 130,
+      "bin_end": 140,
+      "lag_km": 134.92217787969227,
+      "gamma": 4.116805107534332,
+      "n_pairs": 8630
+    },
+    {
+      "bin_start": 140,
+      "bin_end": 150,
+      "lag_km": 145.01921558092687,
+      "gamma": 4.3357213136253305,
+      "n_pairs": 8801
+    },
+    {
+      "bin_start": 150,
+      "bin_end": 160,
+      "lag_km": 155.02344003772774,
+      "gamma": 4.372306221135204,
+      "n_pairs": 9124
+    },
+    {
+      "bin_start": 160,
+      "bin_end": 170,
+      "lag_km": 165.05917095981144,
+      "gamma": 4.34661666797725,
+      "n_pairs": 10176
+    },
+    {
+      "bin_start": 170,
+      "bin_end": 180,
+      "lag_km": 175.04150809556552,
+      "gamma": 4.100073819407302,
+      "n_pairs": 10365
+    },
+    {
+      "bin_start": 180,
+      "bin_end": 190,
+      "lag_km": 184.99522703511607,
+      "gamma": 4.421690417386952,
+      "n_pairs": 10773
+    },
+    {
+      "bin_start": 190,
+      "bin_end": 200,
+      "lag_km": 195.0663870251355,
+      "gamma": 4.714264906611748,
+      "n_pairs": 10775
+    },
+    {
+      "bin_start": 200,
+      "bin_end": 210,
+      "lag_km": 204.97747428370727,
+      "gamma": 4.408582370861095,
+      "n_pairs": 11509
+    },
+    {
+      "bin_start": 210,
+      "bin_end": 220,
+      "lag_km": 214.98346072715938,
+      "gamma": 4.438822342802498,
+      "n_pairs": 11069
+    },
+    {
+      "bin_start": 220,
+      "bin_end": 230,
+      "lag_km": 225.0089667255284,
+      "gamma": 4.492475647624508,
+      "n_pairs": 11267
+    },
+    {
+      "bin_start": 230,
+      "bin_end": 240,
+      "lag_km": 235.02940714368833,
+      "gamma": 4.479972419546158,
+      "n_pairs": 11602
+    },
+    {
+      "bin_start": 240,
+      "bin_end": 250,
+      "lag_km": 245.0359004011529,
+      "gamma": 4.5621806612613405,
+      "n_pairs": 11512
+    },
+    {
+      "bin_start": 250,
+      "bin_end": 260,
+      "lag_km": 255.11650111613747,
+      "gamma": 4.587708171953364,
+      "n_pairs": 12038
+    },
+    {
+      "bin_start": 260,
+      "bin_end": 270,
+      "lag_km": 264.96139290871974,
+      "gamma": 4.524327422930297,
+      "n_pairs": 12558
+    },
+    {
+      "bin_start": 270,
+      "bin_end": 280,
+      "lag_km": 274.9854178331478,
+      "gamma": 4.693020456238885,
+      "n_pairs": 12759
+    },
+    {
+      "bin_start": 280,
+      "bin_end": 290,
+      "lag_km": 285.08094701826946,
+      "gamma": 4.4337452202968395,
+      "n_pairs": 12630
+    },
+    {
+      "bin_start": 290,
+      "bin_end": 300,
+      "lag_km": 295.08889704420466,
+      "gamma": 4.633825022533799,
+      "n_pairs": 13263
+    },
+    {
+      "bin_start": 300,
+      "bin_end": 310,
+      "lag_km": 305.0699539052145,
+      "gamma": 4.505611718107751,
+      "n_pairs": 14234
+    },
+    {
+      "bin_start": 310,
+      "bin_end": 320,
+      "lag_km": 314.9444708469825,
+      "gamma": 4.555142218497214,
+      "n_pairs": 14164
+    },
+    {
+      "bin_start": 320,
+      "bin_end": 330,
+      "lag_km": 325.0205722802998,
+      "gamma": 4.751769755668657,
+      "n_pairs": 14572
+    },
+    {
+      "bin_start": 330,
+      "bin_end": 340,
+      "lag_km": 334.9787210021936,
+      "gamma": 4.53841329704286,
+      "n_pairs": 14154
+    },
+    {
+      "bin_start": 340,
+      "bin_end": 350,
+      "lag_km": 345.0982817340088,
+      "gamma": 4.58794439234958,
+      "n_pairs": 14217
+    },
+    {
+      "bin_start": 350,
+      "bin_end": 360,
+      "lag_km": 354.99607535371786,
+      "gamma": 4.797398274482096,
+      "n_pairs": 14848
+    },
+    {
+      "bin_start": 360,
+      "bin_end": 370,
+      "lag_km": 365.037610950255,
+      "gamma": 4.604935081921004,
+      "n_pairs": 14945
+    },
+    {
+      "bin_start": 370,
+      "bin_end": 380,
+      "lag_km": 375.05430030409724,
+      "gamma": 4.680927523047623,
+      "n_pairs": 15035
+    },
+    {
+      "bin_start": 380,
+      "bin_end": 390,
+      "lag_km": 384.9805263340371,
+      "gamma": 4.534418574098741,
+      "n_pairs": 15485
+    },
+    {
+      "bin_start": 390,
+      "bin_end": 400,
+      "lag_km": 395.0211473394331,
+      "gamma": 4.727042135461973,
+      "n_pairs": 15454
+    },
+    {
+      "bin_start": 400,
+      "bin_end": 410,
+      "lag_km": 404.99380047737435,
+      "gamma": 4.781544338193797,
+      "n_pairs": 16002
+    },
+    {
+      "bin_start": 410,
+      "bin_end": 420,
+      "lag_km": 414.98282641821896,
+      "gamma": 4.646935082616351,
+      "n_pairs": 16279
+    },
+    {
+      "bin_start": 420,
+      "bin_end": 430,
+      "lag_km": 425.0119094572088,
+      "gamma": 4.501350793808435,
+      "n_pairs": 16354
+    },
+    {
+      "bin_start": 430,
+      "bin_end": 440,
+      "lag_km": 435.01763649347515,
+      "gamma": 4.867036500028815,
+      "n_pairs": 16922
+    },
+    {
+      "bin_start": 440,
+      "bin_end": 450,
+      "lag_km": 445.0062975761741,
+      "gamma": 4.48439338071136,
+      "n_pairs": 17235
+    },
+    {
+      "bin_start": 450,
+      "bin_end": 460,
+      "lag_km": 454.9737015863839,
+      "gamma": 4.776105363435851,
+      "n_pairs": 16959
+    },
+    {
+      "bin_start": 460,
+      "bin_end": 470,
+      "lag_km": 465.0157698601988,
+      "gamma": 4.764074613688098,
+      "n_pairs": 16940
+    },
+    {
+      "bin_start": 470,
+      "bin_end": 480,
+      "lag_km": 475.0213693632408,
+      "gamma": 4.704388312803794,
+      "n_pairs": 16954
+    },
+    {
+      "bin_start": 480,
+      "bin_end": 490,
+      "lag_km": 485.01293744738877,
+      "gamma": 4.777058249514338,
+      "n_pairs": 17439
+    },
+    {
+      "bin_start": 490,
+      "bin_end": 500,
+      "lag_km": 495.0475064210931,
+      "gamma": 4.618891113993798,
+      "n_pairs": 17329
+    }
+  ],
+  "decision": {
+    "block_km": 300.0,
+    "buffer_km": 150.0,
+    "reason": "Spherical range 399 km (best fit), exponential practical range 573 km; nugget share 82 %, spatial share 18 %, fit cuts the flat-line error by 51 %. Range is above the 300 km cap: block_km capped at 300. buffer_km 150: covers most of the spatial rise of the semivariogram while keeping 48-57 % of rows in train per fold (block=buffer=300 keeps 20-43 %, 400/400 only 7-39 %). Sensitivity: h1_spatial_block-sens300_lgbm uses buffer 300. Caveat: residuals come from the random split, where test stations also sit in train."
+  }
+}

@@ -1,0 +1,20 @@
+# Ablation: random_station split x lightgbm model. Every reported result must come from a file like this.
+# same as h1_random_station_lgbm but without the static layers (built_frac, tree_frac, ndvi, elevation)
+# 5-fold grouped by station: a station is in train or test, never both
+name: abl_random_station_lgbm
+data_path: data/processed/station_day
+target: no2_overpass
+feature_set: no_static
+filters:
+  date_start: "2022-01-01"
+  date_end: "2025-12-31"
+  only_verified: false   # 2022-2025 are verified; keeps all countries in the 2026 live part
+  max_target: 500        # ug/m3, drops implausible values (e.g. 9724) in either target
+split:
+  kind: random_station
+  n_folds: 5
+model:
+  kind: lightgbm
+  params: {}
+seed: 0
+n_jobs: 8

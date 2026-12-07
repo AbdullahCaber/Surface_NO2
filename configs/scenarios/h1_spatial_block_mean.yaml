@@ -1,0 +1,23 @@
+# H1: spatial_block split x mean model. Every reported result must come from a file like this.
+# 5 folds of square km blocks; train stations within buffer_km of a test station are dropped
+name: h1_spatial_block_mean
+data_path: data/processed/station_day
+target: no2_overpass
+feature_set: full
+filters:
+  date_start: "2022-01-01"
+  date_end: "2025-12-31"
+  only_verified: false   # 2022-2025 are verified; keeps all countries in the 2026 live part
+  max_target: 500        # ug/m3, drops implausible values (e.g. 9724) in either target
+split:
+  kind: spatial_block
+  # from the variogram of h1_random_lgbm residuals (results/variogram/h1_random_lgbm.json):
+  # range 399 km (spherical), capped at 300 km; buffer 150 km covers most of the rise
+  block_km: 300
+  buffer_km: 150
+  n_folds: 5
+model:
+  kind: mean
+  params: {}
+seed: 0
+n_jobs: 8

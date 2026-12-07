@@ -1,0 +1,21 @@
+# Preliminary (EEA + S5P only, no ERA5 or static yet): spatial_block split x mean model. Every reported result must come from a file like this.
+# 5 folds of square km blocks; train stations within buffer_km of a test station are dropped
+name: prelim_spatial_block_mean
+data_path: data/scratch/station_day_s5p
+target: no2_overpass
+feature_set: s5p_cal
+filters:
+  date_start: "2022-01-01"
+  date_end: "2025-12-31"
+  only_verified: true
+split:
+  kind: spatial_block
+  # block_km and buffer_km: placeholders, variogram sonrası güncellenecek (update after the variogram)
+  block_km: 50
+  buffer_km: 50
+  n_folds: 5
+model:
+  kind: mean
+  params: {}
+seed: 0
+n_jobs: 8
