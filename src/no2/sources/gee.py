@@ -85,12 +85,15 @@ def download_months(
     to_schema: Callable[[pd.DataFrame], pd.DataFrame],
     prefix: str,
     check_column: str,
+    refresh_from: dt.date | None = None,
 ) -> list[Path]:
     """One parquet per month: raw_dir/<prefix>_YYYY_MM.parquet.
 
     Resumable: a month on disk is skipped if it already has every requested station;
     if stations were added (e.g. a newer EEA metadata file), that month is fetched again.
     The last month is always fetched again so updates pick up new days.
+    refresh_from: also fetch again every month that ends on or after this day (an update
+    uses it so a month that was the last one in the previous run gets its remaining days).
     """
     start: dt.date = cfg["period"]["start_date"]
     end: dt.date = cfg["period"]["end_date"]
@@ -105,7 +108,8 @@ def download_months(
         next_month = dt.date(year + month // 12, month % 12 + 1, 1)
         last = end if is_last else next_month - dt.timedelta(days=1)
 
-        if path.exists() and not is_last:
+        refresh = refresh_from is not None and last >= refresh_from
+        if path.exists() and not is_last and not refresh:
             have = set(pd.read_parquet(path, columns=["station_id"])["station_id"].astype(str))
             missing = set(stations["station_id"].astype(str)) - have
             if not missing:

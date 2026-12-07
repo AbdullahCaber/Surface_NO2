@@ -12,6 +12,8 @@ joined onto it; where a source has no value (cloud, missing month) the column is
 from __future__ import annotations
 
 import logging
+import shutil
+from collections.abc import Iterable
 from pathlib import Path
 
 import pandas as pd
@@ -45,14 +47,25 @@ def build_station_day(
     return validate(df, partial=static is None)
 
 
-def write_station_day(df: pd.DataFrame, out_dir: Path | str) -> None:
-    """data/processed/station_day/year=YYYY/country=XX/*.parquet (old files are replaced)."""
+def write_station_day(
+    df: pd.DataFrame, out_dir: Path | str, years: Iterable[int] | None = None
+) -> None:
+    """data/processed/station_day/year=YYYY/country=XX/*.parquet (old files are replaced).
+
+    years: rewrite only these year partitions and leave the others as they are (update).
+    """
     out_dir = Path(out_dir)
-    if out_dir.exists():
-        for f in out_dir.rglob("*.parquet"):
-            f.unlink()
     out = df.assign(year=df["date"].dt.year)
-    out.to_parquet(out_dir, partition_cols=["year", "country"], index=False)
+    if years is None:
+        # remove whole folders too: an emptied year=/country= folder would stay behind
+        shutil.rmtree(out_dir, ignore_errors=True)
+    else:
+        years = sorted(set(years))
+        for y in years:
+            shutil.rmtree(out_dir / f"year={y}", ignore_errors=True)
+        out = out[out["year"].isin(years)]
+    if len(out):
+        out.to_parquet(out_dir, partition_cols=["year", "country"], index=False)
 
 
 def read_station_day(path: Path | str) -> pd.DataFrame:
