@@ -2,14 +2,15 @@
   "scenario": "h1_temporal_lgbm",
   "config": {
     "name": "h1_temporal_lgbm",
-    "data_path": "C:\\Users\\koray\\OneDrive\\Desktop\\projeler\\Surface_NO2\\data\\processed\\station_day",
+    "data_path": "C:\\Users\\alper\\projects\\Surface_NO2\\data\\processed\\station_day",
     "target": "no2_overpass",
     "feature_set": "full",
     "filters": {
       "date_start": "2022-01-01",
       "date_end": "2026-12-31",
       "only_verified": false,
-      "max_target": 500.0
+      "max_target": 500.0,
+      "s5p_versions": null
     },
     "split": {
       "kind": "temporal",
@@ -60,40 +61,32 @@
     "skipped": {}
   },
   "rows": {
-    "read": 3972471,
-    "after_filters": 2024664
+    "read": 3974270,
+    "after_filters": 2026352
   },
   "dropped": {
-    "date_range": {
-      "BE": 84,
-      "DE": 409,
-      "ES": 538,
-      "FR": 384,
-      "IT": 647,
-      "NL": 72,
-      "PL": 140
-    },
+    "date_range": {},
     "only_verified": {},
     "max_target": {
       "IT": 6
     },
     "target_notna": {
-      "BE": 9539,
-      "DE": 14698,
-      "ES": 62976,
-      "FR": 29103,
-      "IT": 61361,
+      "BE": 9549,
+      "DE": 14704,
+      "ES": 63006,
+      "FR": 29116,
+      "IT": 61509,
       "NL": 3489,
-      "PL": 10573
+      "PL": 10577
     },
     "s5p_notna": {
-      "BE": 94155,
-      "DE": 416532,
-      "ES": 318265,
-      "FR": 321148,
-      "IT": 396756,
+      "BE": 94178,
+      "DE": 416972,
+      "ES": 318646,
+      "FR": 321579,
+      "IT": 397461,
       "NL": 71445,
-      "PL": 135487
+      "PL": 135681
     }
   },
   "verified_share_by_year": {
@@ -101,7 +94,7 @@
     "2023": 0.9730525419814748,
     "2024": 0.9750506109905119,
     "2025": 0.9748791719182637,
-    "2026": 0.012057412641334244
+    "2026": 0.012026824164932679
   },
   "dropped_over_max_target": {
     "IT": {
@@ -133,11 +126,11 @@
       "fold": "temporal",
       "part": "live",
       "n_train": 866729,
-      "rmse": 6.138752268234979,
-      "mae": 3.984955992158627,
-      "r2": 0.5743856223791866,
-      "bias": 1.2455749157244365,
-      "n": 360906
+      "rmse": 6.142434580459305,
+      "mae": 3.9896282814182635,
+      "r2": 0.5748409293864406,
+      "bias": 1.2494429331187755,
+      "n": 362594
     }
   ],
   "summary": {
@@ -185,19 +178,19 @@
       "n_folds": 1,
       "n_nan_folds": 0,
       "rmse": {
-        "mean": 6.138752268234979,
+        "mean": 6.142434580459305,
         "std": null
       },
       "mae": {
-        "mean": 3.984955992158627,
+        "mean": 3.9896282814182635,
         "std": null
       },
       "r2": {
-        "mean": 0.5743856223791866,
+        "mean": 0.5748409293864406,
         "std": null
       },
       "bias": {
-        "mean": 1.2455749157244365,
+        "mean": 1.2494429331187755,
         "std": null
       }
     }

@@ -1,0 +1,132 @@
+{
+  "scenario": "c_version_mixed",
+  "config": {
+    "name": "c_version_mixed",
+    "data_path": "C:\\Users\\alper\\projects\\Surface_NO2\\data\\processed\\station_day",
+    "target": "no2_overpass",
+    "feature_set": "full",
+    "filters": {
+      "date_start": "2024-01-01",
+      "date_end": "2025-12-31",
+      "only_verified": false,
+      "max_target": 500.0,
+      "s5p_versions": null
+    },
+    "split": {
+      "kind": "temporal",
+      "train_years": [
+        2024
+      ],
+      "test_years": [
+        2025
+      ],
+      "val_years": [],
+      "live_years": []
+    },
+    "model": {
+      "kind": "lightgbm",
+      "params": {}
+    },
+    "seed": 0,
+    "n_jobs": 8
+  },
+  "features": {
+    "set": "full",
+    "used": [
+      "s5p_no2_umol",
+      "blh",
+      "wind_speed",
+      "u10",
+      "v10",
+      "t2m",
+      "d2m",
+      "sp",
+      "tp",
+      "ssrd",
+      "tcc",
+      "built_frac",
+      "tree_frac",
+      "ndvi",
+      "elevation",
+      "month_sin",
+      "month_cos",
+      "dow_sin",
+      "dow_cos"
+    ],
+    "skipped": {}
+  },
+  "rows": {
+    "read": 3974270,
+    "after_filters": 797029
+  },
+  "dropped": {
+    "date_range": {
+      "BE": 98879,
+      "DE": 431138,
+      "ES": 553582,
+      "FR": 396430,
+      "IT": 647036,
+      "NL": 76455,
+      "PL": 144666
+    },
+    "only_verified": {},
+    "max_target": {},
+    "target_notna": {
+      "BE": 4178,
+      "DE": 5749,
+      "ES": 23955,
+      "FR": 11385,
+      "IT": 19637,
+      "NL": 1266,
+      "PL": 3424
+    },
+    "s5p_notna": {
+      "BE": 41540,
+      "DE": 174340,
+      "ES": 140134,
+      "FR": 139088,
+      "IT": 178253,
+      "NL": 31659,
+      "PL": 54447
+    }
+  },
+  "verified_share_by_year": {
+    "2024": 0.9750506109905119,
+    "2025": 0.9748791719182637
+  },
+  "dropped_over_max_target": {},
+  "folds": [
+    {
+      "fold": "temporal",
+      "part": "test",
+      "n_train": 395133,
+      "rmse": 6.000337320968991,
+      "mae": 3.8762178820397395,
+      "r2": 0.6656354364859061,
+      "bias": 0.42434616244503787,
+      "n": 401896
+    }
+  ],
+  "summary": {
+    "test": {
+      "n_folds": 1,
+      "n_nan_folds": 0,
+      "rmse": {
+        "mean": 6.000337320968991,
+        "std": null
+      },
+      "mae": {
+        "mean": 3.8762178820397395,
+        "std": null
+      },
+      "r2": {
+        "mean": 0.6656354364859061,
+        "std": null
+      },
+      "bias": {
+        "mean": 0.42434616244503787,
+        "std": null
+      }
+    }
+  }
+}

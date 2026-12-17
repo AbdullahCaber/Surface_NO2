@@ -27,6 +27,8 @@ log = logging.getLogger(__name__)
 MET = ["blh", "wind_speed", "u10", "v10", "t2m", "d2m", "sp", "tp", "ssrd", "tcc"]
 STATIC = ["built_frac", "tree_frac", "ndvi", "elevation"]
 CALENDAR = ["month_sin", "month_cos", "dow_sin", "dow_cos"]
+LOCAL = ["built_frac_100", "built_frac_300", "tree_frac_100", "tree_frac_300"]
+TYPE = ["is_traffic", "is_industrial", "is_urban", "is_suburban"]
 
 FEATURE_SETS: dict[str, list[str]] = {
     "s5p": ["s5p_no2_umol"],
@@ -42,6 +44,13 @@ FEATURE_SETS: dict[str, list[str]] = {
                                     *CALENDAR] for name in STATIC},
     # experiment C: full plus the satellite processor version as a number (2.8.0 -> 2.08)
     "full_version": ["s5p_no2_umol", *MET, *STATIC, *CALENDAR, "s5p_version_num"],
+    # experiment F: local context the model cannot see at 1 km
+    "full_local": ["s5p_no2_umol", *MET, *STATIC, *CALENDAR, *LOCAL],
+    # experiment F upper bound: the station type itself (not known where there is no station)
+    "full_type": ["s5p_no2_umol", *MET, *STATIC, *CALENDAR, *TYPE],
+    # control for full_version: the version number rises with time, so a time trend alone
+    # could explain its effect; this set gives the model the time instead of the version
+    "full_year": ["s5p_no2_umol", *MET, *STATIC, *CALENDAR, "year_frac"],
 }
 
 NOT_FEATURES = ("station_id", "country", "lat", "lon", "station_type", "station_area", "date")
@@ -69,9 +78,17 @@ def add_derived(df: pd.DataFrame) -> pd.DataFrame:
         new["wind_speed"] = np.sqrt(df["u10"] ** 2 + df["v10"] ** 2)
     if "s5p_no2" in df.columns:
         new["s5p_no2_umol"] = df["s5p_no2"] * MOL_TO_UMOL
+    for col, value, name in [("station_type", "traffic", "is_traffic"),
+                             ("station_type", "industrial", "is_industrial"),
+                             ("station_area", "urban", "is_urban"),
+                             ("station_area", "suburban", "is_suburban")]:
+        if col in df.columns:
+            known = df[col].notna()
+            new[name] = (df[col] == value).astype(float).where(known)
     if "s5p_version" in df.columns:
         new["s5p_version_num"] = version_number(df["s5p_version"])
     if "date" in df.columns:
+        new["year_frac"] = df["date"].dt.year + (df["date"].dt.day_of_year - 1) / 365.25
         new |= _cyclic(df["date"].dt.month - 1, 12, "month")
         new |= _cyclic(df["date"].dt.day_of_week, 7, "dow")
     return df.assign(**new)

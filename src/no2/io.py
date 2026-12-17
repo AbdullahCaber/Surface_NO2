@@ -103,11 +103,12 @@ def _step_masks(df: pd.DataFrame, target: str, filters: Filters) -> dict[str, pd
     if filters.s5p_versions:  # the step exists only when the filter is used
         if "s5p_version" not in df.columns:
             raise KeyError("filters.s5p_versions is set but the table has no s5p_version column")
-        version = df["s5p_version"].astype("string")
+        version = df["s5p_version"].astype(object).where(df["s5p_version"].notna(), "")
+        version = version.astype(str)
         match = pd.Series(False, index=df.index)
         for prefix in filters.s5p_versions:
             p = str(prefix).rstrip(".")
-            match |= (version == p) | version.str.startswith(p + ".").fillna(False)
+            match |= (version == p) | version.str.startswith(p + ".")
         masks["s5p_version"] = match.astype(bool)
     return masks
 

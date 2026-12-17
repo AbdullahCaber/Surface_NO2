@@ -6,8 +6,11 @@ Each experiment changes one thing of an H1 scenario, so its result is compared w
 H1 result (same split, same filters, same model):
 
 - exp_b (location features): full without one static layer at a time
-- exp_c (satellite version): temporal 2024 -> 2025 with all versions vs only version 2.8,
-  and the random-station split with the version as an extra feature
+- exp_c (satellite version): train 2024 -> test 2025; the random-station split with the
+  version as an extra feature, and with the date instead (control: version ~ time)
+- exp_f (local context): full plus small-buffer land cover, and plus the station type
+  itself as an upper bound for what local information could give
+- exp_g (target): the H1 runs with the 24-hour mean as the target
 - exp_d (meteorology, H3): satellite only, + meteorology, + static (head to head with
   meteorology), and the proposal's linear-on-S5P baseline
 """
@@ -48,19 +51,31 @@ def main() -> None:
               f"Proposal baseline: linear model on the S5P column only, {split} split",
               base(split) | {"feature_set": "s5p", "model": {"kind": "linear", "params": {}}})
 
+    for split in TRANSFER:
+        for fs, what in [("full_local", "plus built/tree share within 100 m and 300 m"),
+                         ("full_type", "plus the station type and area (upper bound)")]:
+            write("exp_f", f"f_{split}_{fs.removeprefix('full_')}",
+                  f"Experiment F: h1_{split}_lgbm {what}", base(split) | {"feature_set": fs})
+
+    for split in ["random", *TRANSFER[1:], "temporal"]:
+        write("exp_g", f"g_{split}_daily",
+              f"Experiment G: h1_{split}_lgbm with the 24-hour mean as the target instead of "
+              "the overpass-time mean (do the conclusions hold for the daily value?)",
+              base(split) | {"target": "no2_daily"})
+
     short = base("temporal")
     short["filters"] = short["filters"] | {"date_start": "2024-01-01", "date_end": "2025-12-31"}
     short["split"] = {"kind": "temporal", "train_years": [2024], "test_years": [2025]}
     write("exp_c", "c_version_mixed",
           "Experiment C: train 2024, test 2025, all processor versions", short)
-    same = {**short, "filters": short["filters"] | {"s5p_versions": ["2.8"]}}
-    write("exp_c", "c_version_same",
-          "Experiment C: train 2024, test 2025, only processor version 2.8 (same years as "
-          "c_version_mixed, so a change in bias comes from the version mix)", same)
     write("exp_c", "c_version_feature",
           "Experiment C: h1_random_station_lgbm plus the processor version as a feature "
           "(every version is in training, so the model can learn a per-version offset)",
           base("random_station") | {"feature_set": "full_version"})
+    write("exp_c", "c_year_feature",
+          "Experiment C control: h1_random_station_lgbm plus the date as a number; the version "
+          "number rises with time, so this tells a time trend from a version effect",
+          base("random_station") | {"feature_set": "full_year"})
     print("written:", sorted(p.name for p in SCEN.glob("exp_*/*.yaml")))
 
 
