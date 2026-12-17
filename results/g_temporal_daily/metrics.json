@@ -1,0 +1,198 @@
+{
+  "scenario": "g_temporal_daily",
+  "config": {
+    "name": "g_temporal_daily",
+    "data_path": "C:\\Users\\alper\\projects\\Surface_NO2\\data\\processed\\station_day",
+    "target": "no2_daily",
+    "feature_set": "full",
+    "filters": {
+      "date_start": "2022-01-01",
+      "date_end": "2026-12-31",
+      "only_verified": false,
+      "max_target": 500.0,
+      "s5p_versions": null
+    },
+    "split": {
+      "kind": "temporal",
+      "train_years": [
+        2022,
+        2023
+      ],
+      "test_years": [
+        2025
+      ],
+      "val_years": [
+        2024
+      ],
+      "live_years": [
+        2026
+      ]
+    },
+    "model": {
+      "kind": "lightgbm",
+      "params": {}
+    },
+    "seed": 0,
+    "n_jobs": 8
+  },
+  "features": {
+    "set": "full",
+    "used": [
+      "s5p_no2_umol",
+      "blh",
+      "wind_speed",
+      "u10",
+      "v10",
+      "t2m",
+      "d2m",
+      "sp",
+      "tp",
+      "ssrd",
+      "tcc",
+      "built_frac",
+      "tree_frac",
+      "ndvi",
+      "elevation",
+      "month_sin",
+      "month_cos",
+      "dow_sin",
+      "dow_cos"
+    ],
+    "skipped": {}
+  },
+  "rows": {
+    "read": 3974270,
+    "after_filters": 2023300
+  },
+  "dropped": {
+    "date_range": {},
+    "only_verified": {},
+    "max_target": {
+      "IT": 6
+    },
+    "target_notna": {
+      "BE": 7188,
+      "DE": 12310,
+      "ES": 57264,
+      "FR": 28449,
+      "IT": 74451,
+      "NL": 2960,
+      "PL": 11323
+    },
+    "s5p_notna": {
+      "BE": 95612,
+      "DE": 418433,
+      "ES": 321268,
+      "FR": 321635,
+      "IT": 393105,
+      "NL": 71749,
+      "PL": 135217
+    }
+  },
+  "verified_share_by_year": {
+    "2022": 0.9683659237205631,
+    "2023": 0.9730525419814748,
+    "2024": 0.9750506109905119,
+    "2025": 0.9748791719182637,
+    "2026": 0.012026824164932679
+  },
+  "dropped_over_max_target": {
+    "IT": {
+      "2026": 6
+    }
+  },
+  "folds": [
+    {
+      "fold": "temporal",
+      "part": "test",
+      "n_train": 868080,
+      "rmse": 6.041969048133317,
+      "mae": 4.383884065640893,
+      "r2": 0.7131767234766759,
+      "bias": 1.0251905041302543,
+      "n": 402817
+    },
+    {
+      "fold": "temporal",
+      "part": "val",
+      "n_train": 868080,
+      "rmse": 5.933930044787636,
+      "mae": 4.26142010583317,
+      "r2": 0.7324519320458509,
+      "bias": 0.6440205894954723,
+      "n": 396031
+    },
+    {
+      "fold": "temporal",
+      "part": "live",
+      "n_train": 868080,
+      "rmse": 6.158088430652017,
+      "mae": 4.494556355699056,
+      "r2": 0.6333177690129173,
+      "bias": 1.737305290616481,
+      "n": 356372
+    }
+  ],
+  "summary": {
+    "test": {
+      "n_folds": 1,
+      "n_nan_folds": 0,
+      "rmse": {
+        "mean": 6.041969048133317,
+        "std": null
+      },
+      "mae": {
+        "mean": 4.383884065640893,
+        "std": null
+      },
+      "r2": {
+        "mean": 0.7131767234766759,
+        "std": null
+      },
+      "bias": {
+        "mean": 1.0251905041302543,
+        "std": null
+      }
+    },
+    "val": {
+      "n_folds": 1,
+      "n_nan_folds": 0,
+      "rmse": {
+        "mean": 5.933930044787636,
+        "std": null
+      },
+      "mae": {
+        "mean": 4.26142010583317,
+        "std": null
+      },
+      "r2": {
+        "mean": 0.7324519320458509,
+        "std": null
+      },
+      "bias": {
+        "mean": 0.6440205894954723,
+        "std": null
+      }
+    },
+    "live": {
+      "n_folds": 1,
+      "n_nan_folds": 0,
+      "rmse": {
+        "mean": 6.158088430652017,
+        "std": null
+      },
+      "mae": {
+        "mean": 4.494556355699056,
+        "std": null
+      },
+      "r2": {
+        "mean": 0.6333177690129173,
+        "std": null
+      },
+      "bias": {
+        "mean": 1.737305290616481,
+        "std": null
+      }
+    }
+  }
+}
