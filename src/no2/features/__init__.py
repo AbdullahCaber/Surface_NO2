@@ -32,9 +32,16 @@ FEATURE_SETS: dict[str, list[str]] = {
     "s5p": ["s5p_no2_umol"],
     "s5p_cal": ["s5p_no2_umol", *CALENDAR],  # preliminary runs, before ERA5 and static exist
     "s5p_met": ["s5p_no2_umol", *MET],
+    # H3 head to head: satellite + static land-cover / Sentinel-2 NDVI, without meteorology
+    "s5p_static": ["s5p_no2_umol", *STATIC],
     "full": ["s5p_no2_umol", *MET, *STATIC, *CALENDAR],
     # ablation: full without the static layers (do they let the model recognise a station?)
     "no_static": ["s5p_no2_umol", *MET, *CALENDAR],
+    # experiment B: full without one static layer at a time
+    **{f"no_{name.split('_')[0]}": ["s5p_no2_umol", *MET, *[s for s in STATIC if s != name],
+                                    *CALENDAR] for name in STATIC},
+    # experiment C: full plus the satellite processor version as a number (2.8.0 -> 2.08)
+    "full_version": ["s5p_no2_umol", *MET, *STATIC, *CALENDAR, "s5p_version_num"],
 }
 
 NOT_FEATURES = ("station_id", "country", "lat", "lon", "station_type", "station_area", "date")
@@ -62,6 +69,8 @@ def add_derived(df: pd.DataFrame) -> pd.DataFrame:
         new["wind_speed"] = np.sqrt(df["u10"] ** 2 + df["v10"] ** 2)
     if "s5p_no2" in df.columns:
         new["s5p_no2_umol"] = df["s5p_no2"] * MOL_TO_UMOL
+    if "s5p_version" in df.columns:
+        new["s5p_version_num"] = version_number(df["s5p_version"])
     if "date" in df.columns:
         new |= _cyclic(df["date"].dt.month - 1, 12, "month")
         new |= _cyclic(df["date"].dt.day_of_week, 7, "dow")
@@ -83,6 +92,16 @@ def select_features(df: pd.DataFrame, feature_set: str) -> FeatureSelection:
     for name, reason in skipped.items():
         log.warning("feature %s skipped: %s", name, reason)
     return FeatureSelection(used=used, skipped=skipped)
+
+
+def version_number(versions: pd.Series) -> pd.Series:
+    """'2.8.0' -> 2.08, '2.10.1' -> 2.10; missing or unreadable -> NaN."""
+    parts = versions.astype("string").str.split(".", expand=True)
+    if parts.shape[1] < 2:
+        return pd.Series(np.nan, index=versions.index)
+    major = pd.to_numeric(parts[0], errors="coerce")
+    minor = pd.to_numeric(parts[1], errors="coerce")
+    return (major + minor / 100).astype(float)
 
 
 def season(dates: pd.Series) -> pd.Series:

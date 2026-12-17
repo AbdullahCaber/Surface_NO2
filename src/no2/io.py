@@ -10,6 +10,8 @@ Filters, in this order (rows dropped by each are logged and counted per country)
                   implausible values such as 9724 (NaN is never dropped here)
 4. target_notna   the target (no2_overpass or no2_daily) has a value
 5. s5p_notna      the satellite has a value (cloudy days drop out)
+6. s5p_version    only rows whose processor version starts with one of s5p_versions
+                  (e.g. ["2.8"] keeps 2.8.0 and 2.8.1), if given
 
 The verified share per year is measured after step 1 and before step 2.
 """
@@ -37,6 +39,7 @@ class Filters:
     date_end: str = "2025-12-31"
     only_verified: bool = True
     max_target: float = 500.0
+    s5p_versions: tuple[str, ...] | None = None
 
 
 @dataclass(frozen=True)
@@ -97,6 +100,15 @@ def _step_masks(df: pd.DataFrame, target: str, filters: Filters) -> dict[str, pd
     else:
         log.warning("column %s is missing: rows are not filtered on the satellite", SATELLITE)
         masks["s5p_notna"] = keep_all
+    if filters.s5p_versions:  # the step exists only when the filter is used
+        if "s5p_version" not in df.columns:
+            raise KeyError("filters.s5p_versions is set but the table has no s5p_version column")
+        version = df["s5p_version"].astype("string")
+        match = pd.Series(False, index=df.index)
+        for prefix in filters.s5p_versions:
+            p = str(prefix).rstrip(".")
+            match |= (version == p) | version.str.startswith(p + ".").fillna(False)
+        masks["s5p_version"] = match.astype(bool)
     return masks
 
 

@@ -76,6 +76,27 @@ with `git log --oneline -- src/no2/sources/era5.py` and restore it with
 Each experiment is a YAML file in `configs/scenarios/`. A result goes into the report
 only if it was produced from such a file; metrics are saved to `results/<scenario>/`.
 
+Final-report experiments (instructor feedback: separate location, station type and
+satellite version). `scripts/make_scenarios.py` writes `configs/scenarios/exp_*/`.
+
+| | Question | Run | Analyse |
+|---|---|---|---|
+| A | Are errors larger at traffic/urban stations, with location held fixed? | `h1_*_lgbm` (needs `predictions.parquet` on this computer) | `analyze_station_type.py` |
+| B | Which location (static) feature makes random splits optimistic? | `exp_b/` | `experiment_tables.py` |
+| C | Is the temporal bias a trend or a processor-version change? | `h1_random_station_lgbm`, `exp_c/` | `analyze_versions.py` |
+| D | Does meteorology transfer better than static features (H3)? Plus the proposal's linear-on-S5P baseline | `exp_d/` | `experiment_tables.py` |
+
+```bash
+python scripts/run_scenarios.py "configs/scenarios/h1_*_lgbm.yaml" --force   # A, C
+python scripts/run_scenarios.py "configs/scenarios/exp_c/*.yaml"
+python scripts/analyze_station_type.py && python scripts/analyze_versions.py
+python scripts/run_scenarios.py "configs/scenarios/exp_[bd]/*.yaml"         # B, D
+python scripts/experiment_tables.py
+```
+
+`run_scenarios.py` skips a scenario whose results (with predictions) already exist, so an
+interrupted batch can be started again with the same command.
+
 ## Working rules
 
 1. No direct pushes to `main`. One issue → one branch → one PR, reviewed by the other person.
