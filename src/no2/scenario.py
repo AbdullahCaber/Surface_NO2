@@ -78,7 +78,9 @@ class Scenario:
             "feature_set": self.feature_set,
             "filters": {"date_start": self.filters.date_start, "date_end": self.filters.date_end,
                         "only_verified": self.filters.only_verified,
-                        "max_target": self.filters.max_target},
+                        "max_target": self.filters.max_target,
+                        "s5p_versions": (list(self.filters.s5p_versions)
+                                         if self.filters.s5p_versions else None)},
             "split": {"kind": self.split_kind, **self.split_params},
             "model": {"kind": self.model_kind, "params": dict(self.model_params)},
             "seed": self.seed, "n_jobs": self.n_jobs,
@@ -140,7 +142,8 @@ def _parse_filters(raw: Any, problems: list[str]) -> Filters:
     if not isinstance(raw, dict):
         problems.append("filters must be a mapping")
         return base
-    for key in sorted(set(raw) - {"date_start", "date_end", "only_verified", "max_target"}):
+    for key in sorted(set(raw) - {"date_start", "date_end", "only_verified", "max_target",
+                                  "s5p_versions"}):
         problems.append(f"filters.{key} is not a known filter")
     start = _parse_date(raw, "date_start", base.date_start, problems)
     end = _parse_date(raw, "date_end", base.date_end, problems)
@@ -157,8 +160,17 @@ def _parse_filters(raw: Any, problems: list[str]) -> Filters:
             f"filters.max_target must be a finite number > 0 (ug/m3), got {max_target!r}"
         )
         max_target = base.max_target
+    versions = raw.get("s5p_versions")
+    if versions is not None:
+        if not (isinstance(versions, list) and versions
+                and all(isinstance(v, str | int | float) and not isinstance(v, bool)
+                        for v in versions)):
+            problems.append(f"filters.s5p_versions must be a list like [\"2.8\"], got {versions!r}")
+            versions = None
+        else:
+            versions = tuple(str(v) for v in versions)
     return Filters(date_start=start, date_end=end, only_verified=only_verified,
-                   max_target=float(max_target))
+                   max_target=float(max_target), s5p_versions=versions)
 
 
 def _check_temporal(params: dict, filters: Filters, problems: list[str]) -> None:

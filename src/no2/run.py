@@ -12,6 +12,8 @@ Writes to results/<scenario name>/:
                        mean ± std over folds
 - grouped_errors.csv   metrics per country, station_type, station_area and season
 - predictions.parquet  every prediction with its fold and part (not in git), for the bootstrap
+- train_stations.json  station ids each fold was trained on (distance to the nearest
+                       training station in the error analysis)
 """
 
 from __future__ import annotations
@@ -82,13 +84,16 @@ def _write(folder: Path, result: dict, pred: pd.DataFrame, grouped: pd.DataFrame
 
 def run(s: Scenario, results_dir: Path | str = ROOT / "results") -> dict:
     loaded = load_station_day(s.data_path, s.target, s.filters)
+    if loaded.df.empty:
+        raise ValueError(f"{s.name}: no rows left after the filters ({loaded.dropped})")
     df = add_derived(loaded.df)
     selection = select_features(df, s.feature_set)
     if not selection.used and s.model_kind != "mean":
         raise ValueError(f"no usable feature in feature_set {s.feature_set!r}")
 
-    rows, preds = [], []
+    rows, preds, train_stations = [], [], {}
     for fold in make_folds(df, s.split_kind, s.split_params, s.seed):
+        train_stations[fold.name] = sorted(df["station_id"].iloc[fold.train_idx].unique())
         fold_rows, fold_preds = _run_fold(s, df, selection.used, fold)
         rows += fold_rows
         preds += fold_preds
@@ -106,7 +111,10 @@ def run(s: Scenario, results_dir: Path | str = ROOT / "results") -> dict:
         "folds": rows,
         "summary": summarize(rows),
     }
-    _write(Path(results_dir) / s.name, result, pred, by_group(pred))
+    folder = Path(results_dir) / s.name
+    _write(folder, result, pred, by_group(pred))
+    (folder / "train_stations.json").write_text(
+        json.dumps(train_stations) + "\n", encoding="utf-8", newline="\n")
     return _json_safe(result)
 
 
