@@ -62,6 +62,16 @@ COLUMNS: dict[str, Column] = {
     "tree_frac": Column("float", "0-1 within 1 km", "ESA WorldCover", min=0, max=1),
     "ndvi": Column("float", "annual median", "Sentinel-2", min=-1, max=1),
     "elevation": Column("float", "m", "DEM"),
+    # local context (experiment F): the same WorldCover shares in small buffers, where a
+    # traffic station differs most from a background one
+    "built_frac_100": Column("float", "0-1 within 100 m", "ESA WorldCover", min=0, max=1,
+                             required=False),
+    "built_frac_300": Column("float", "0-1 within 300 m", "ESA WorldCover", min=0, max=1,
+                             required=False),
+    "tree_frac_100": Column("float", "0-1 within 100 m", "ESA WorldCover", min=0, max=1,
+                            required=False),
+    "tree_frac_300": Column("float", "0-1 within 300 m", "ESA WorldCover", min=0, max=1,
+                            required=False),
 }
 
 KEY = ["station_id", "date"]

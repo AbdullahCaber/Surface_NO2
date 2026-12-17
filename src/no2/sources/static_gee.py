@@ -68,6 +68,56 @@ def make_fetcher(buffer_m: int = 1000, ndvi_year: int = 2023, scale_m: int = 30)
     return fetch
 
 
+LOCAL_BUFFERS = (100, 300)
+LOCAL_COLUMNS = [f"{name}_{b}" for b in LOCAL_BUFFERS for name in ("built_frac", "tree_frac")]
+
+
+def make_local_fetcher(buffer_m: int, scale_m: int = 10) -> StaticFetcher:
+    """WorldCover built-up and tree shares within a small buffer, at the native 10 m."""
+    import ee
+
+    worldcover = ee.ImageCollection("ESA/WorldCover/v200").first().select("Map")
+    image = ee.Image.cat([worldcover.eq(50).rename(f"built_frac_{buffer_m}"),
+                         worldcover.eq(10).rename(f"tree_frac_{buffer_m}")])
+
+    def fetch(stations: pd.DataFrame) -> pd.DataFrame:
+        areas = ee.FeatureCollection([
+            ee.Feature(ee.Geometry.Point([float(r.lon), float(r.lat)]).buffer(buffer_m),
+                       {"station_id": r.station_id})
+            for r in stations.itertuples()])
+        stats = image.reduceRegions(collection=areas, reducer=ee.Reducer.mean(), scale=scale_m)
+        table = stats.map(lambda f: f.setGeometry(None))
+        return ee.data.computeFeatures({"expression": table, "fileFormat": "PANDAS_DATAFRAME"})
+
+    return fetch
+
+
+def local_to_schema(raw: pd.DataFrame, buffer_m: int) -> pd.DataFrame:
+    cols = [f"built_frac_{buffer_m}", f"tree_frac_{buffer_m}"]
+    df = raw.copy()
+    for col in cols:
+        if col not in df.columns:
+            df[col] = float("nan")
+    df = df[["station_id", *cols]]
+    df["station_id"] = df["station_id"].astype(str)
+    for col in cols:
+        df[col] = pd.to_numeric(df[col], errors="coerce").astype(float)
+    return df
+
+
+def download_local(stations: pd.DataFrame, fetchers: dict[int, StaticFetcher] | None = None
+                   ) -> pd.DataFrame:
+    """One row per station with LOCAL_COLUMNS (built/tree share within 100 m and 300 m)."""
+    if fetchers is None:
+        gee.init()
+        fetchers = {b: make_local_fetcher(b) for b in LOCAL_BUFFERS}
+    out = None
+    for b, fetch in fetchers.items():
+        part = fetch_in_batches(fetch, stations, convert=lambda raw, b=b: local_to_schema(raw, b))
+        out = part if out is None else out.merge(part, on="station_id", how="outer")
+    return out.sort_values("station_id").reset_index(drop=True)
+
+
 def to_schema(raw: pd.DataFrame) -> pd.DataFrame:
     df = raw.copy()
     for col in OUTPUT_COLUMNS:
@@ -81,7 +131,10 @@ def to_schema(raw: pd.DataFrame) -> pd.DataFrame:
 
 
 def fetch_in_batches(
-    fetch: StaticFetcher, stations: pd.DataFrame, batch_size: int = 200
+    fetch: StaticFetcher,
+    stations: pd.DataFrame,
+    batch_size: int = 200,
+    convert: Callable[[pd.DataFrame], pd.DataFrame] | None = None,
 ) -> pd.DataFrame:
     """Batches of stations; a refused batch is halved until it goes through (or is one station)."""
     stations = stations[["station_id", "lat", "lon"]].drop_duplicates("station_id")
@@ -90,7 +143,7 @@ def fetch_in_batches(
     while pending:
         batch = pending.pop(0)
         try:
-            parts.append(to_schema(fetch(batch)))
+            parts.append((convert or to_schema)(fetch(batch)))
             log.info("static: %d / %d stations", sum(len(p) for p in parts), len(stations))
         except Exception as exc:  # too many aggregations, memory, timeouts
             if len(batch) == 1:

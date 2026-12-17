@@ -71,6 +71,26 @@ that impractical, so the CDS code was removed. It is in the git history: find th
 with `git log --oneline -- src/no2/sources/era5.py` and restore it with
 `git checkout <commit>^ -- src/no2/sources/era5.py scripts/download_era5.py`.
 
+## Weekly update (GitHub Actions)
+
+`.github/workflows/update-data.yml` runs `scripts/update.py` every Monday (and on the
+"Run workflow" button). The data lives in the release `data-latest`:
+`data-state.tar` (what the next run needs) and `station_day.zip` (the table).
+
+Setup, once:
+
+1. Google Cloud console, project of `EE_PROJECT` -> IAM & Admin -> Service accounts ->
+   Create (e.g. `no2-updater`); roles *Earth Engine Resource Viewer* and
+   *Service Usage Consumer*. Then Keys -> Add key -> JSON.
+2. GitHub repo -> Settings -> Secrets and variables -> Actions:
+   secret `EE_SERVICE_ACCOUNT_KEY` = the whole JSON file; variable `EE_PROJECT` = the
+   project id. Delete the downloaded JSON afterwards (never commit it).
+3. On the computer with the data:
+   `python scripts/state.py pack data-state.tar` and
+   `python scripts/state.py table station_day.zip`.
+   GitHub -> Releases -> Draft a new release, tag `data-latest`, upload both files, publish.
+4. Actions -> update-data -> Run workflow, to test.
+
 ## Experiments
 
 Each experiment is a YAML file in `configs/scenarios/`. A result goes into the report
@@ -85,11 +105,17 @@ satellite version). `scripts/make_scenarios.py` writes `configs/scenarios/exp_*/
 | B | Which location (static) feature makes random splits optimistic? | `exp_b/` | `experiment_tables.py` |
 | C | Is the temporal bias a trend or a processor-version change? | `h1_random_station_lgbm`, `exp_c/` | `analyze_versions.py` |
 | D | Does meteorology transfer better than static features (H3)? Plus the proposal's linear-on-S5P baseline | `exp_d/` | `experiment_tables.py` |
+| E | Do a few stations of a new country fix the country bias? (shift mitigation) | `h1_leave_country_lgbm` (predictions) | `analyze_recalibration.py` |
+| F | Does local context (100/300 m land cover; station type as upper bound) reduce the transfer error? | `static.py --local`, `build.py`, `exp_f/` | `experiment_tables.py` |
+| G | Do the conclusions hold for the 24-hour mean target? | `exp_g/` | `experiment_tables.py` |
+
+Paired station bootstrap of the main claims (95 % intervals): `python scripts/bootstrap_comparisons.py` (lists the runs whose predictions are missing).
 
 ```bash
 python scripts/run_scenarios.py "configs/scenarios/h1_*_lgbm.yaml" --force   # A, C
 python scripts/run_scenarios.py "configs/scenarios/exp_c/*.yaml"
 python scripts/analyze_station_type.py && python scripts/analyze_versions.py
+python scripts/analyze_recalibration.py                                      # E
 python scripts/run_scenarios.py "configs/scenarios/exp_[bd]/*.yaml"         # B, D
 python scripts/experiment_tables.py
 ```

@@ -78,6 +78,15 @@ def bias_by_version(pred_v: pd.DataFrame) -> pd.DataFrame:
     return out.reset_index()
 
 
+def bias_by_year(pred: pd.DataFrame) -> pd.DataFrame:
+    """Bias and relative bias per year (all versions together)."""
+    g = pred.assign(err=pred["y_pred"] - pred["y_true"], year=pred["date"].dt.year)
+    out = g.groupby("year").agg(n=("err", "size"), bias=("err", "mean"),
+                                mean_obs=("y_true", "mean"))
+    out["rel_bias"] = out["bias"] / out["mean_obs"]
+    return out.reset_index()
+
+
 def step_at_switches(monthly: pd.DataFrame, switches: pd.DataFrame, window: int = 3
                      ) -> pd.DataFrame:
     """Mean relative bias in the `window` months before and after each switch date.

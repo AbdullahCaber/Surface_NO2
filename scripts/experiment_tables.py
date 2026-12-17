@@ -1,9 +1,11 @@
 """Experiments B (location features) and D (meteorology, H3): tables from metrics.json.
 
     python scripts/run_scenarios.py "configs/scenarios/exp_[bd]/*.yaml"
+    python scripts/run_scenarios.py "configs/scenarios/exp_f/*.yaml"   # after static.py --local
+    python scripts/run_scenarios.py "configs/scenarios/exp_g/*.yaml"
     python scripts/experiment_tables.py
 
-Writes results/exp_b/summary.md (+ .csv) and results/exp_d/summary.md (+ .csv).
+Writes results/exp_b, exp_d, exp_f and exp_g: summary.md (+ .csv).
 B: test R2 of the full model, without all static layers, and without one layer at a time.
 D: feature sets added step by step: satellite -> + meteorology -> + calendar -> + static.
 """
@@ -23,23 +25,28 @@ def summary(name: str) -> dict | None:
     path = RESULTS / name / "metrics.json"
     if not path.exists():
         return None
-    test = json.loads(path.read_text(encoding="utf-8"))["summary"]["test"]
+    m = json.loads(path.read_text(encoding="utf-8"))
+    test = m["summary"]["test"]
     return {"r2": test["r2"]["mean"], "r2_std": test["r2"]["std"],
-            "rmse": test["rmse"]["mean"], "bias": test["bias"]["mean"]}
+            "rmse": test["rmse"]["mean"], "bias": test["bias"]["mean"],
+            # features of the set that were not in the table (e.g. local columns before
+            # static.py --local): such a run is the same as the full model
+            "skipped": ", ".join(sorted(m["features"].get("skipped", {}))) or "-"}
 
 
 def by_type(name: str) -> pd.DataFrame | None:
+    """Test metrics per station type, pooled over folds (fold == "all")."""
     path = RESULTS / name / "grouped_errors.csv"
     if not path.exists():
         return None
     g = pd.read_csv(path)
     g = g[(g["part"] == "test") & (g["fold"] == "all") & (g["group"] == "station_type")]
-    return g.set_index("value")[["rmse", "r2"]]
+    return g.set_index("value")[["rmse", "r2", "bias"]]
 
 
-def table(runs: dict[str, str]) -> pd.DataFrame:
+def table(runs: dict[str, str], splits: list[str] = SPLITS) -> pd.DataFrame:
     rows = []
-    for split in SPLITS:
+    for split in splits:
         for label, pattern in runs.items():
             s = summary(pattern.format(split=split))
             if s:
@@ -75,6 +82,43 @@ def main() -> None:
         if parts:
             md += [f"\n## R2 by station type, {split}\n\n",
                    md_table(pd.concat(parts, axis=1).rename_axis("station_type"), index=True)]
+    (out / "summary.md").write_text("".join(md), encoding="utf-8", newline="\n")
+    print("".join(md))
+
+    f_runs = {"full": "h1_{split}_lgbm", "full + local 100/300 m": "f_{split}_local",
+              "full + station type (upper bound)": "f_{split}_type"}
+    f = with_delta(table(f_runs), "full")
+    out = RESULTS / "exp_f"
+    out.mkdir(parents=True, exist_ok=True)
+    f.to_csv(out / "summary.csv", index=False, lineterminator="\n")
+    md = ["# Experiment F: local context\n\n",
+          "Does information about the station's immediate surroundings reduce the transfer "
+          "error? d_r2, d_rmse: change against the full model in the same split.\n\n",
+          md_table(f, ["split", "features", "r2", "r2_std", "rmse", "bias", "d_r2", "d_rmse",
+                       "skipped"])
+          if len(f) else "(no runs yet)\n"]
+    for split in ["spatial_block", "leave_country"]:
+        parts = []
+        for label, pattern in f_runs.items():
+            t = by_type(pattern.format(split=split))
+            if t is not None:
+                parts.append(t[["bias", "r2"]].add_prefix(f"{label}: "))
+        if parts:
+            md += [f"\n## Bias and R2 by station type, {split}\n\n",
+                   md_table(pd.concat(parts, axis=1).rename_axis("station_type"), index=True)]
+    (out / "summary.md").write_text("".join(md), encoding="utf-8", newline="\n")
+    print("".join(md))
+
+    g = table({"overpass 11-14 UTC (H1)": "h1_{split}_lgbm",
+               "24-hour mean": "g_{split}_daily"}, [*SPLITS, "temporal"])
+    out = RESULTS / "exp_g"
+    out.mkdir(parents=True, exist_ok=True)
+    g.to_csv(out / "summary.csv", index=False, lineterminator="\n")
+    md = ["# Experiment G: overpass-time target vs 24-hour mean\n\n",
+          "Same model and splits; only the target changes. The 24-hour mean needs 18 valid "
+          "hours, so the rows differ slightly.\n\n",
+          md_table(g, ["split", "features", "r2", "r2_std", "rmse", "bias"]) if len(g)
+          else "(no runs yet)\n"]
     (out / "summary.md").write_text("".join(md), encoding="utf-8", newline="\n")
     print("".join(md))
 

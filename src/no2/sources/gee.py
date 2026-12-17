@@ -9,6 +9,7 @@ months skipped, the last month always fetched again.
 from __future__ import annotations
 
 import datetime as dt
+import json
 import logging
 import os
 from collections.abc import Callable
@@ -24,21 +25,34 @@ log = logging.getLogger(__name__)
 Fetcher = Callable[[pd.DataFrame, dt.date, dt.date], pd.DataFrame]
 
 
-def project_from_env() -> str:
+def project_from_env(required: bool = True) -> str | None:
     project = os.environ.get("EE_PROJECT")
     env_file = ROOT / ".env"
     if not project and env_file.exists():
         for line in env_file.read_text(encoding="utf-8").splitlines():
             if line.strip().startswith("EE_PROJECT="):
                 project = line.split("=", 1)[1].strip()
-    if not project:
+    if not project and required:
         raise RuntimeError("Set EE_PROJECT in .env (see .env.example)")
     return project
 
 
 def init(project: str | None = None) -> None:
+    """Personal login on a laptop; a service account in GitHub Actions.
+
+    If EE_SERVICE_ACCOUNT_KEY holds a service-account JSON key (the Actions secret), it is
+    used; the project then defaults to the key's project_id.
+    """
     import ee
 
+    key = os.environ.get("EE_SERVICE_ACCOUNT_KEY", "").strip()
+    if key:
+        info = json.loads(key)
+        credentials = ee.ServiceAccountCredentials(info["client_email"], key_data=key)
+        project = project or project_from_env(required=False) or info.get("project_id")
+        ee.Initialize(credentials, project=project)
+        log.info("Earth Engine: service account %s, project %s", info["client_email"], project)
+        return
     ee.Initialize(project=project or project_from_env())
 
 

@@ -1,0 +1,59 @@
+# Weekly data update: runs scripts/update.py on GitHub's computer.
+#
+# The data is not in git. The workflow keeps it in the release "data-latest":
+#   data-state.tar    everything update.py needs (scripts/state.py)
+#   station_day.zip   the processed table, for whoever wants the newest data
+# Setup (once): README, section "Weekly update".
+name: update-data
+
+on:
+  schedule:
+    - cron: "17 3 * * 1"      # Mondays 03:17 UTC
+  workflow_dispatch:           # "Run workflow" button, for a test
+
+permissions:
+  contents: write              # upload release assets
+
+concurrency:
+  group: update-data
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    env:
+      TAG: data-latest
+      GH_TOKEN: ${{ github.token }}
+      EE_PROJECT: ${{ vars.EE_PROJECT }}
+      EE_SERVICE_ACCOUNT_KEY: ${{ secrets.EE_SERVICE_ACCOUNT_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -e ".[data]"
+
+      - name: Check Earth Engine access
+        run: |
+          test -n "$EE_SERVICE_ACCOUNT_KEY" || { echo "secret EE_SERVICE_ACCOUNT_KEY is missing"; exit 1; }
+          python -c "from no2.sources import gee; gee.init(); import ee; print('Earth Engine OK', ee.Number(1).getInfo())"
+
+      - name: Download the data state
+        run: |
+          gh release download "$TAG" --pattern data-state.tar --dir . \
+            || { echo "release $TAG with data-state.tar not found: see README, Weekly update"; exit 1; }
+          python scripts/state.py unpack data-state.tar
+          rm data-state.tar
+
+      - name: Update
+        run: python scripts/update.py
+
+      - name: Upload the new state and table
+        run: |
+          python scripts/state.py pack data-state.tar
+          python scripts/state.py table station_day.zip
+          python scripts/state.py notes release_notes.md
+          gh release upload "$TAG" data-state.tar station_day.zip --clobber
+          gh release edit "$TAG" --notes-file release_notes.md

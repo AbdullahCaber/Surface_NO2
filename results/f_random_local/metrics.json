@@ -1,0 +1,171 @@
+{
+  "scenario": "f_random_local",
+  "config": {
+    "name": "f_random_local",
+    "data_path": "C:\\Users\\alper\\projects\\Surface_NO2\\data\\processed\\station_day",
+    "target": "no2_overpass",
+    "feature_set": "full_local",
+    "filters": {
+      "date_start": "2022-01-01",
+      "date_end": "2025-12-31",
+      "only_verified": false,
+      "max_target": 500.0,
+      "s5p_versions": null
+    },
+    "split": {
+      "kind": "random",
+      "n_folds": 5
+    },
+    "model": {
+      "kind": "lightgbm",
+      "params": {}
+    },
+    "seed": 0,
+    "n_jobs": 8
+  },
+  "features": {
+    "set": "full_local",
+    "used": [
+      "s5p_no2_umol",
+      "blh",
+      "wind_speed",
+      "u10",
+      "v10",
+      "t2m",
+      "d2m",
+      "sp",
+      "tp",
+      "ssrd",
+      "tcc",
+      "built_frac",
+      "tree_frac",
+      "ndvi",
+      "elevation",
+      "month_sin",
+      "month_cos",
+      "dow_sin",
+      "dow_cos",
+      "built_frac_100",
+      "built_frac_300",
+      "tree_frac_100",
+      "tree_frac_300"
+    ],
+    "skipped": {}
+  },
+  "rows": {
+    "read": 3974270,
+    "after_filters": 1663758
+  },
+  "dropped": {
+    "date_range": {
+      "BE": 29529,
+      "DE": 132193,
+      "ES": 167039,
+      "FR": 115062,
+      "IT": 181417,
+      "NL": 22796,
+      "PL": 42088
+    },
+    "only_verified": {},
+    "max_target": {},
+    "target_notna": {
+      "BE": 8081,
+      "DE": 11570,
+      "ES": 48033,
+      "FR": 24541,
+      "IT": 42946,
+      "NL": 2541,
+      "PL": 9924
+    },
+    "s5p_notna": {
+      "BE": 79123,
+      "DE": 346916,
+      "ES": 264561,
+      "FR": 271465,
+      "IT": 338260,
+      "NL": 59991,
+      "PL": 112436
+    }
+  },
+  "verified_share_by_year": {
+    "2022": 0.9683659237205631,
+    "2023": 0.9730525419814748,
+    "2024": 0.9750506109905119,
+    "2025": 0.9748791719182637
+  },
+  "dropped_over_max_target": {},
+  "folds": [
+    {
+      "fold": "fold0",
+      "part": "test",
+      "n_train": 1331006,
+      "rmse": 5.811347858200283,
+      "mae": 3.6914104944733075,
+      "r2": 0.7289984609705358,
+      "bias": -0.01890818871197528,
+      "n": 332752
+    },
+    {
+      "fold": "fold1",
+      "part": "test",
+      "n_train": 1331006,
+      "rmse": 5.7858814403597565,
+      "mae": 3.685897530440225,
+      "r2": 0.7322587541107781,
+      "bias": -0.006157599654345573,
+      "n": 332752
+    },
+    {
+      "fold": "fold2",
+      "part": "test",
+      "n_train": 1331006,
+      "rmse": 5.806714899379806,
+      "mae": 3.6709274700090524,
+      "r2": 0.7307105989455634,
+      "bias": 0.0019258171123587005,
+      "n": 332752
+    },
+    {
+      "fold": "fold3",
+      "part": "test",
+      "n_train": 1331007,
+      "rmse": 5.821264486008147,
+      "mae": 3.7001331476741397,
+      "r2": 0.7301548656101164,
+      "bias": 0.010854541069130483,
+      "n": 332751
+    },
+    {
+      "fold": "fold4",
+      "part": "test",
+      "n_train": 1331007,
+      "rmse": 5.779226458347893,
+      "mae": 3.679177122170004,
+      "r2": 0.7318748402247137,
+      "bias": 0.005391688297773859,
+      "n": 332751
+    }
+  ],
+  "summary": {
+    "test": {
+      "n_folds": 5,
+      "n_nan_folds": 0,
+      "rmse": {
+        "mean": 5.800887028459177,
+        "std": 0.017698741383607518
+      },
+      "mae": {
+        "mean": 3.6855091529533452,
+        "std": 0.011197745104823907
+      },
+      "r2": {
+        "mean": 0.7307995039723415,
+        "std": 0.0013184249730630484
+      },
+      "bias": {
+        "mean": -0.001378748377411562,
+        "std": 0.011581569782437056
+      }
+    }
+  }
+}

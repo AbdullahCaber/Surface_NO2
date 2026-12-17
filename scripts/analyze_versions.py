@@ -22,6 +22,7 @@ from no2.evaluation.markdown import md_table  # noqa: E402
 from no2.evaluation.versions import (  # noqa: E402
     attach_version,
     bias_by_version,
+    bias_by_year,
     monthly_bias,
     step_at_switches,
     switch_dates,
@@ -30,8 +31,8 @@ from no2.evaluation.versions import (  # noqa: E402
 
 RESULTS = ROOT / "results"
 OUT = RESULTS / "exp_c"
-RUNS = ["h1_temporal_lgbm", "c_version_mixed", "c_version_same", "h1_random_station_lgbm",
-        "c_version_feature"]
+RUNS = ["h1_temporal_lgbm", "c_version_mixed", "h1_random_station_lgbm", "c_version_feature",
+        "c_year_feature"]
 
 
 def run_table() -> pd.DataFrame:
@@ -88,6 +89,27 @@ def main() -> None:
     by_version.to_csv(OUT / "bias_by_version.csv", index=False, lineterminator="\n")
     steps = step_at_switches(monthly, switches)
     steps.to_csv(OUT / "steps.csv", index=False, lineterminator="\n")
+    # with vs without the version as a feature (same random-station split): does the bias
+    # per year and the step at each switch get smaller?
+    compare_year, compare_step = [], []
+    for name in ["h1_random_station_lgbm", "c_version_feature", "c_year_feature"]:
+        path = RESULTS / name / "predictions.parquet"
+        if not path.exists():
+            print(f"skip {name}: no predictions")
+            continue
+        p = pd.read_parquet(path)
+        pv = attach_version(p[p["part"] == "test"], table)
+        compare_year.append(bias_by_year(pv).assign(run=name))
+        st = step_at_switches(monthly_bias(pv), switches)
+        if len(st):
+            compare_step.append(st.assign(run=name))
+    compare_year = pd.concat(compare_year, ignore_index=True) if compare_year else pd.DataFrame()
+    compare_step = pd.concat(compare_step, ignore_index=True) if compare_step else pd.DataFrame()
+    compare_year.to_csv(OUT / "bias_by_year_with_without_version.csv", index=False,
+                        lineterminator="\n")
+    compare_step.to_csv(OUT / "steps_with_without_version.csv", index=False,
+                        lineterminator="\n")
+
     runs = run_table()
     runs.to_csv(OUT / "runs.csv", index=False, lineterminator="\n")
     plot(monthly, switches, OUT / "monthly_bias.png")
@@ -100,6 +122,12 @@ def main() -> None:
           "(h1_random_station_lgbm, out-of-station)\n\n",
           md_table(steps) if len(steps) else "(no switch)",
           "\n\n## Bias by year and version\n\n", md_table(by_version),
+          "\n\n## Bias by year: no extra feature, version as a feature, date as a feature "
+          "(random-station split)\n\n",
+          md_table(compare_year, ["run", "year", "n", "bias", "rel_bias"])
+          if len(compare_year) else "(c_version_feature not run yet)\n",
+          "\n## Step at each switch, without vs with the version feature\n\n",
+          md_table(compare_step) if len(compare_step) else "(c_version_feature not run yet)\n",
           "\n\n## Runs\n\n", md_table(runs) if len(runs) else "",
           "\n"]
     (OUT / "summary.md").write_text("".join(md), encoding="utf-8", newline="\n")
